@@ -1,28 +1,283 @@
-import { AppShell, Badge, Card, CardContent, PageHeader, StatCard } from '@mana/ui-kit';
+import { useEffect, useState, type FormEvent } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { getPortalAccessRule, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
+import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
+import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
+import { createAuthApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Badge, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { api } from './lib/api';
+import MembersPage from './MembersPage';
+import EventsPage from './EventsPage';
+import FacilitiesPage from './FacilitiesPage';
+import ComplaintsPage from './ComplaintsPage';
+import FinancePage from './FinancePage';
+import ReportsPage from './ReportsPage';
 import './index.css';
 
-const portalName = 'Mana Community Admin';
-const navItems = ["Members","Finance","Events","Facilities","Complaints","Reports"];
+const auth = createAuthApi(api);
+const communityAdminRule = { ...getPortalAccessRule('community-admin'), requireCommunity: true, allowSuperAdmin: false };
+const membersAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ADMIN_HUB'] };
+const eventsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_EVENTS], anyModules: ['EVENTS'] };
+const facilitiesAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_RESOURCE_BOOKING], anyModules: ['BOOKINGS'] };
+const complaintsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [MANAGE_TICKETS], anyModules: ['HELPDESK'] };
+const financeAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_FINANCE], anyModules: ['FINANCE_MGMT'] };
+const reportsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['FINANCE_MGMT'] };
+
+type Session =
+  | { status: 'loading' }
+  | { status: 'signed-out' }
+  | { status: 'community-choice'; user: StoredUser; communities: CommunityRoleContext[] }
+  | { status: 'unassigned'; user: StoredUser }
+  | { status: 'ready'; user: StoredUser }
+  | { status: 'error'; message: string };
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+function MembersRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={membersAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying member directory access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Member directory unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <MembersPage communityId={user.communityId!} />
+    </PortalAccessProvider>
+  );
+}
+function EventsRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={eventsAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying event schedule access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Events unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <EventsPage />
+    </PortalAccessProvider>
+  );
+}
+
+function FacilitiesRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={facilitiesAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying facilities access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facilities unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <FacilitiesPage />
+    </PortalAccessProvider>
+  );
+}
+
+function ComplaintsRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={complaintsAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying complaints access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Complaints unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <ComplaintsPage />
+    </PortalAccessProvider>
+  );
+}
+
+function FinanceRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={financeAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying finance access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Finance unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <FinancePage />
+    </PortalAccessProvider>
+  );
+}
+
+function ReportsRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={reportsAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying reports access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Reports unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <ReportsPage />
+    </PortalAccessProvider>
+  );
+}
+
+function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeItemId = location.pathname === '/members' ? 'members' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : 'overview';
+  const navGroups = [
+    { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
+    { id: 'community-admin', title: 'Community administration', items: [
+      { id: 'members', label: 'Members', href: '/members' },
+      { id: 'finance', label: 'Finance', href: '/finance' },
+      { id: 'events', label: 'Events', href: '/events' },
+      { id: 'facilities', label: 'Facilities', href: '/facilities' },
+      { id: 'complaints', label: 'Complaints', href: '/complaints' },
+      { id: 'reports', label: 'Reports', href: '/reports' },
+    ] },
+  ];
+  const subject: AccessSubject = user;
+
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={subject}
+      rule={communityAdminRule}
+      fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying community administrator access" /></main>}
+      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} /></CardContent></Card></main>}
+    >
+      <AppShell
+        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        portalName="Community Admin"
+        activeItemId={activeItemId}
+        navGroups={navGroups}
+        onNavigate={(item) => { if (item.href) navigate(item.href); }}
+        headerActions={<div className="flex items-center gap-3"><Badge variant="success">{user.communityName || 'Community #' + user.communityId}</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
+      >
+        <Routes>
+          <Route path="/" element={(
+            <>
+              <PageHeader title="Community administration" description="Your administrator workspace is scoped to the selected community." />
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard label="Workspace" value="Community Admin" />
+                <StatCard label="Community" value={user.communityName || '#' + user.communityId} />
+                <StatCard label="Account" value={user.status || 'Active'} />
+                <StatCard label="Access" value="Verified" />
+              </div>
+              <Card className="mt-6"><CardContent className="space-y-2 p-6">
+                <h2 className="font-semibold">Portal foundation</h2>
+                <p className="text-sm text-slate-600">Reports, event management, facility management, and complaint actions will be enabled after their route, permission, API, and tenant checks are extracted.</p>
+              </CardContent></Card>
+            </>
+          )} />
+          <Route path="/members" element={<MembersRouteGate user={user} />} />
+          <Route path="/events" element={<EventsRouteGate user={user} />} />
+          <Route path="/facilities" element={<FacilitiesRouteGate user={user} />} />
+          <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
+          <Route path="/finance" element={<FinanceRouteGate user={user} />} />
+          <Route path="/reports" element={<ReportsRouteGate user={user} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AppShell>
+    </PortalAccessProvider>
+  );
+}
 
 export default function App() {
-  return (
-    <AppShell
-      brand={<span className="text-emerald-700">Mana</span>}
-      portalName={portalName}
-      activeItemId="overview"
-      navGroups={[{ id: 'main', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }, ...navItems.map((label) => ({ id: label, label, href: '#' }))] }]}
-      headerActions={<Badge variant="secondary">Foundation</Badge>}
-    >
-      <PageHeader title={portalName} description="Portal foundation is ready for route-by-route extraction." />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Portal" value="community-admin" />
-        <StatCard label="Shared backend" value="API SDK ready" />
-        <StatCard label="Access control" value="Auth SDK ready" />
-        <StatCard label="Design system" value="UI kit ready" />
-      </div>
-      <Card className="mt-6"><CardContent className="pt-6">
-        <p className="text-sm text-slate-600">This is a clean application shell. Import existing pages only after their routes, API calls, guards, permissions, and tenant context are documented in the extraction map.</p>
-      </CardContent></Card>
-    </AppShell>
-  );
+  const [session, setSession] = useState<Session>({ status: 'loading' });
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [selectedCommunity, setSelectedCommunity] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function establishSession(user: StoredUser) {
+    if (user.communityId !== undefined && user.communityId !== null) {
+      setSession({ status: 'ready', user });
+      return;
+    }
+    const { communities } = await auth.myCommunities();
+    if (communities.length === 1) {
+      await auth.switchCommunity(communities[0].communityId);
+      setSession({ status: 'ready', user: await auth.getMe() });
+    } else if (communities.length > 1) {
+      setSession({ status: 'community-choice', user, communities });
+      setSelectedCommunity(String(communities[0].communityId));
+    } else {
+      setSession({ status: 'unassigned', user });
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    auth.getMe()
+      .then(async (user) => { if (active) await establishSession(user); })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        if (cause instanceof ManaApiError && cause.status === 401) setSession({ status: 'signed-out' });
+        else setSession({ status: 'error', message: messageOf(cause) });
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await auth.login({ identifier: identifier.trim(), password });
+      setPassword('');
+      await establishSession(await auth.getMe());
+    } catch (cause) {
+      setError(messageOf(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCommunitySelect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedCommunity) return;
+    setBusy(true);
+    setError('');
+    try {
+      await auth.switchCommunity(Number(selectedCommunity));
+      await establishSession(await auth.getMe());
+    } catch (cause) {
+      setError(messageOf(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setBusy(true);
+    try { await auth.logout(); } catch { /* clear the local view even if the server session has expired */ }
+    setSession({ status: 'signed-out' });
+    setBusy(false);
+  }
+
+  if (session.status === 'loading') return <main className="grid min-h-screen place-items-center"><Spinner label="Checking your Mana session" /></main>;
+
+  if (session.status === 'error') return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not verify your session" description={session.message} /><Button onClick={() => window.location.reload()}>Try again</Button></CardContent></Card></main>;
+
+  if (session.status === 'signed-out') return <main className="mx-auto grid min-h-screen max-w-md place-items-center p-6"><Card className="w-full"><CardContent className="space-y-5 p-6">
+    <PageHeader title="Sign in to Mana" description="Use your Mana account to open the community administrator workspace." />
+    <form className="space-y-4" onSubmit={handleLogin}>
+      <label className="block space-y-1.5 text-sm font-medium">Email or mobile number<Input autoComplete="username" required value={identifier} onChange={(event) => setIdentifier(event.target.value)} /></label>
+      <label className="block space-y-1.5 text-sm font-medium">Password<Input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
+    </form>
+  </CardContent></Card></main>;
+
+  if (session.status === 'community-choice') return <main className="mx-auto grid min-h-screen max-w-md place-items-center p-6"><Card className="w-full"><CardContent className="space-y-5 p-6">
+    <PageHeader title="Choose a community" description="Your account has access to more than one community workspace." />
+    <form className="space-y-4" onSubmit={handleCommunitySelect}>
+      <label className="block space-y-1.5 text-sm font-medium">Community<select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={selectedCommunity} onChange={(event) => setSelectedCommunity(event.target.value)}>{session.communities.map((community) => <option key={community.communityId} value={community.communityId}>{community.communityName || 'Community ' + community.communityId}</option>)}</select></label>
+      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      <Button type="submit" disabled={busy}>{busy ? 'Opening…' : 'Open community'}</Button>
+    </form>
+  </CardContent></Card></main>;
+
+  if (session.status === 'unassigned') return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="No community workspace found" description={'Signed in as ' + (session.user.fullName || session.user.email || session.user.userId) + '. Ask a community administrator to add this account, then try again.'} /><Button variant="outline" onClick={handleLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>;
+
+  return <BrowserRouter><AdminWorkspace user={session.user} onLogout={() => void handleLogout()} busy={busy} /></BrowserRouter>;
 }
