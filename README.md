@@ -22,3 +22,5 @@ The portal is a local, uncommitted scaffold and is not deployed. Backend authori
 From the frontend workspace root after installing the pnpm workspace dependencies:
 
     pnpm --filter '@manacommunityapp/community-admin' dev
+
+- `/facility-bookings` — community-scoped paginated booking requests, status filters and pending approval/rejection. Listing requires Manage Resources and the BOOKINGS module; decisions additionally require Approve Bookings and are checked by the backend against booking community and pending approval state.

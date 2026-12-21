@@ -12,6 +12,7 @@ import FacilitiesPage from './FacilitiesPage';
 import ComplaintsPage from './ComplaintsPage';
 import FinancePage from './FinancePage';
 import ReportsPage from './ReportsPage';
+import BookingApprovalsPage from './BookingApprovalsPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -19,6 +20,7 @@ const communityAdminRule = { ...getPortalAccessRule('community-admin'), requireC
 const membersAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ADMIN_HUB'] };
 const eventsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_EVENTS], anyModules: ['EVENTS'] };
 const facilitiesAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_RESOURCE_BOOKING], anyModules: ['BOOKINGS'] };
+const bookingApprovalsRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: ['Manage Resources'], anyModules: ['BOOKINGS'] };
 const complaintsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [MANAGE_TICKETS], anyModules: ['HELPDESK'] };
 const financeAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_FINANCE], anyModules: ['FINANCE_MGMT'] };
 const reportsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['FINANCE_MGMT'] };
@@ -76,6 +78,18 @@ function FacilitiesRouteGate({ user }: { user: StoredUser }) {
   );
 }
 
+function BookingApprovalsRouteGate({ user }: { user: StoredUser }) {
+  return <PortalAccessProvider
+    portal="community-admin"
+    subject={user}
+    rule={bookingApprovalsRule}
+    fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying booking access" /></div>}
+    denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facility bookings unavailable" description={decision.message} /></CardContent></Card>}
+  >
+    <BookingApprovalsPage canApprove={user.permissions?.includes('Approve Bookings') ?? false} />
+  </PortalAccessProvider>;
+}
+
 function ComplaintsRouteGate({ user }: { user: StoredUser }) {
   return (
     <PortalAccessProvider
@@ -121,7 +135,7 @@ function ReportsRouteGate({ user }: { user: StoredUser }) {
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname === '/members' ? 'members' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : 'overview';
+  const activeItemId = location.pathname === '/members' ? 'members' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -129,6 +143,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'finance', label: 'Finance', href: '/finance' },
       { id: 'events', label: 'Events', href: '/events' },
       { id: 'facilities', label: 'Facilities', href: '/facilities' },
+      { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings' },
       { id: 'complaints', label: 'Complaints', href: '/complaints' },
       { id: 'reports', label: 'Reports', href: '/reports' },
     ] },
@@ -170,6 +185,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/members" element={<MembersRouteGate user={user} />} />
           <Route path="/events" element={<EventsRouteGate user={user} />} />
           <Route path="/facilities" element={<FacilitiesRouteGate user={user} />} />
+          <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
