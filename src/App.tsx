@@ -4,7 +4,7 @@ import { getPortalAccessRule, type AccessSubject, type PortalAccessRule } from '
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import MembersPage from './MembersPage';
 import EventsPage from './EventsPage';
@@ -279,7 +279,7 @@ export default function App() {
     <form className="space-y-4" onSubmit={handleLogin}>
       <label className="block space-y-1.5 text-sm font-medium">Email or mobile number<Input autoComplete="username" required value={identifier} onChange={(event) => setIdentifier(event.target.value)} /></label>
       <label className="block space-y-1.5 text-sm font-medium">Password<Input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
     </form>
   </CardContent></Card></main>;
@@ -288,7 +288,7 @@ export default function App() {
     <PageHeader title="Choose a community" description="Your account has access to more than one community workspace." />
     <form className="space-y-4" onSubmit={handleCommunitySelect}>
       <label className="block space-y-1.5 text-sm font-medium">Community<select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={selectedCommunity} onChange={(event) => setSelectedCommunity(event.target.value)}>{session.communities.map((community) => <option key={community.communityId} value={community.communityId}>{community.communityName || 'Community ' + community.communityId}</option>)}</select></label>
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       <Button type="submit" disabled={busy}>{busy ? 'Opening…' : 'Open community'}</Button>
     </form>
   </CardContent></Card></main>;
