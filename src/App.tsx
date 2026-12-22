@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { getPortalAccessRule, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
+import { evaluatePortalAccess, getPortalAccessRule, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
@@ -149,6 +149,15 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     ] },
   ];
   const subject: AccessSubject = user;
+  const shortcuts = [
+    { label: 'Members', href: '/members', rule: membersAccessRule },
+    { label: 'Events', href: '/events', rule: eventsAccessRule },
+    { label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
+    { label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
+    { label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
+    { label: 'Finance', href: '/finance', rule: financeAccessRule },
+    { label: 'Reports', href: '/reports', rule: reportsAccessRule },
+  ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
 
   return (
     <PortalAccessProvider
@@ -177,8 +186,9 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
                 <StatCard label="Access" value="Verified" />
               </div>
               <Card className="mt-6"><CardContent className="space-y-2 p-6">
-                <h2 className="font-semibold">Portal foundation</h2>
-                <p className="text-sm text-slate-600">Reports, event management, facility management, and complaint actions will be enabled after their route, permission, API, and tenant checks are extracted.</p>
+                <h2 className="font-semibold">Community workflows</h2>
+                <p className="text-sm text-slate-600">Open the directories and work queues available to your account in this community. Finance and reports require their own module and account permissions.</p>
+                {shortcuts.length ? <nav aria-label="Community administration shortcuts" className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3">{shortcuts.map((item) => <a key={item.href} href={item.href} className="rounded-lg border border-slate-200 p-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50">{item.label}</a>)}</nav> : <p className="pt-3 text-sm text-slate-600">No workflows are currently available. Ask your community administrator to review your permissions and enabled modules.</p>}
               </CardContent></Card>
             </>
           )} />
