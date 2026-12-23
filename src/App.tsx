@@ -165,7 +165,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       subject={subject}
       rule={communityAdminRule}
       fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying community administrator access" /></main>}
-      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} /></CardContent></Card></main>}
+      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} /><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
         brand={<span className="font-bold text-emerald-700">Mana</span>}
