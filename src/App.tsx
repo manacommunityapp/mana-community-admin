@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { evaluatePortalAccess, getPortalAccessRule, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
+import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
@@ -51,6 +51,8 @@ function MembersRouteGate({ user }: { user: StoredUser }) {
   );
 }
 function EventsRouteGate({ user }: { user: StoredUser }) {
+  const canStream = hasAnyRole(user.role, user.roles, ['ADMIN', 'COMMUNITY_ADMIN', 'EVENT_ADMIN', 'EVENTS_ADMIN', 'SUPER_ADMIN'])
+    || (user.permissions?.some((permission) => ['Create Event', 'Create/Edit Event Schedule', 'Manage Event Dashboard'].includes(permission)) ?? false);
   return (
     <PortalAccessProvider
       portal="community-admin"
@@ -59,7 +61,7 @@ function EventsRouteGate({ user }: { user: StoredUser }) {
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying event schedule access" /></div>}
       denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Events unavailable" description={decision.message} /></CardContent></Card>}
     >
-      <EventsPage />
+      <EventsPage canStream={canStream} />
     </PortalAccessProvider>
   );
 }

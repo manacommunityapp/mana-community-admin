@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createCommunityEventsApi, type CommunityEventSummary } from '@manacommunityapp/api-sdk';
-import { Badge, Card, CardContent, DataTable, EmptyState, PageHeader, Spinner, type DataTableColumn } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, DataTable, EmptyState, PageHeader, Spinner, type DataTableColumn } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import LiveStreamManager from './LiveStreamManager';
 
 const eventsApi = createCommunityEventsApi(api);
 function formatDate(value?: string | null): string {
@@ -10,7 +11,8 @@ function formatDate(value?: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export default function EventsPage() {
+export default function EventsPage({ canStream }: { canStream: boolean }) {
+  const [streaming, setStreaming] = useState<CommunityEventSummary | null>(null);
   const [events, setEvents] = useState<CommunityEventSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,7 +32,9 @@ export default function EventsPage() {
     { key: 'location', header: 'Location', cell: (event) => event.venue || event.location || '—' },
     { key: 'attendance', header: 'Attendance', cell: (event) => `${event.attendees ?? 0}${event.capacity ? ` / ${event.capacity}` : ''}` },
     { key: 'status', header: 'Status', cell: (event) => event.status ? <Badge>{event.status}</Badge> : '—' },
+    ...(canStream ? [{ key: 'stream', header: 'Live stream', cell: (event: CommunityEventSummary) => <Button size="sm" variant="outline" aria-label={`Manage live stream for ${event.title}`} onClick={() => setStreaming(event)}>Manage</Button> }] : []),
   ];
+  if (streaming) return <LiveStreamManager owner={{ kind: 'event', id: streaming.id }} name={streaming.title} onBack={() => setStreaming(null)} />;
   return (
     <div className="space-y-5">
       <PageHeader title="Events" description="Upcoming events in your active community workspace." />
