@@ -13,6 +13,7 @@ import ComplaintsPage from './ComplaintsPage';
 import FinancePage from './FinancePage';
 import ReportsPage from './ReportsPage';
 import BookingApprovalsPage from './BookingApprovalsPage';
+import AnalyticsPage from './AnalyticsPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -137,10 +138,11 @@ function ReportsRouteGate({ user }: { user: StoredUser }) {
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname === '/members' ? 'members' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : 'overview';
+  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname === '/members' ? 'members' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
+      { id: 'analytics', label: 'Analytics', href: '/analytics' },
       { id: 'members', label: 'Members', href: '/members' },
       { id: 'finance', label: 'Finance', href: '/finance' },
       { id: 'events', label: 'Events', href: '/events' },
@@ -152,6 +154,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
   ];
   const subject: AccessSubject = user;
   const shortcuts = [
+    { label: 'Analytics', href: '/analytics', rule: communityAdminRule },
     { label: 'Members', href: '/members', rule: membersAccessRule },
     { label: 'Events', href: '/events', rule: eventsAccessRule },
     { label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
@@ -201,6 +204,9 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/analytics/:module" element={<AnalyticsPage />} />
+          <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
