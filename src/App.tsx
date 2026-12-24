@@ -14,6 +14,10 @@ import FinancePage from './FinancePage';
 import ReportsPage from './ReportsPage';
 import BookingApprovalsPage from './BookingApprovalsPage';
 import AnalyticsPage from './AnalyticsPage';
+import WorkforcePage from './WorkforcePage';
+import NoticesPage from './NoticesPage';
+import GovernancePage from './GovernancePage';
+import KycReviewPage from './KycReviewPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -138,30 +142,38 @@ function ReportsRouteGate({ user }: { user: StoredUser }) {
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname === '/members' ? 'members' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : 'overview';
+  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
       { id: 'members', label: 'Members', href: '/members' },
+      { id: 'notices', label: 'Announcements', href: '/notices' },
+      { id: 'governance', label: 'Governance & Voting', href: '/governance' },
+      { id: 'kyc', label: 'KYC Review', href: '/kyc' },
       { id: 'finance', label: 'Finance', href: '/finance' },
       { id: 'events', label: 'Events', href: '/events' },
       { id: 'facilities', label: 'Facilities', href: '/facilities' },
       { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings' },
       { id: 'complaints', label: 'Complaints', href: '/complaints' },
       { id: 'reports', label: 'Reports', href: '/reports' },
+      { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
     ] },
   ];
   const subject: AccessSubject = user;
   const shortcuts = [
     { label: 'Analytics', href: '/analytics', rule: communityAdminRule },
     { label: 'Members', href: '/members', rule: membersAccessRule },
+    { label: 'Announcements', href: '/notices', rule: communityAdminRule },
+    { label: 'Governance & Voting', href: '/governance', rule: communityAdminRule },
+    { label: 'KYC Review', href: '/kyc', rule: membersAccessRule },
     { label: 'Events', href: '/events', rule: eventsAccessRule },
     { label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
     { label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
     { label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
     { label: 'Finance', href: '/finance', rule: financeAccessRule },
     { label: 'Reports', href: '/reports', rule: reportsAccessRule },
+    { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
   ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
 
   return (
@@ -198,12 +210,16 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
             </>
           )} />
           <Route path="/members" element={<MembersRouteGate user={user} />} />
+          <Route path="/notices" element={<NoticesPage />} />
+          <Route path="/governance" element={<GovernancePage />} />
+          <Route path="/kyc" element={<KycReviewPage />} />
           <Route path="/events" element={<EventsRouteGate user={user} />} />
           <Route path="/facilities" element={<FacilitiesRouteGate user={user} />} />
           <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
+          <Route path="/workforce" element={<WorkforcePage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
