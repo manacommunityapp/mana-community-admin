@@ -35,6 +35,10 @@ import CposPropertiesPage from './CposPropertiesPage';
 import CommunityEnterpriseOpsPage from './CommunityEnterpriseOpsPage';
 import AcademyGovernancePage from './AcademyGovernancePage';
 import WellnessAdminPage from './WellnessAdminPage';
+import CommunityFinanceErpPage from './features/admin/CommunityFinanceErpPage';
+import CommunityMaintenancePage from './features/admin/CommunityMaintenancePage';
+import CommunityGovernanceExtPage from './features/admin/CommunityGovernanceExtPage';
+import CommunityAccessModerationPage from './features/admin/CommunityAccessModerationPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -210,16 +214,20 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
       { id: 'members', label: 'Members', href: '/members' },
+      { id: 'access-moderation', label: 'Approvals, Roles & Bulk', href: '/access-moderation' },
       { id: 'notices', label: 'Announcements', href: '/notices' },
       { id: 'governance', label: 'Governance & Voting', href: '/governance' },
+      { id: 'governance-ext', label: 'Elections, Bylaws & Polls', href: '/governance-ext' },
       { id: 'kyc', label: 'KYC Review', href: '/kyc' },
       { id: 'finance', label: 'Finance', href: '/finance' },
+      { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp' },
+      { id: 'maintenance', label: 'Assets, DG, Water & AMC', href: '/maintenance' },
       { id: 'events', label: 'Events', href: '/events' },
       { id: 'facilities', label: 'Facilities', href: '/facilities' },
       { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings' },
@@ -290,6 +298,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
             </>
           )} />
           <Route path="/members" element={<MembersRouteGate user={user} />} />
+          <Route path="/access-moderation" element={<CommunityAccessModerationPage />} />
           <Route path="/notices" element={<NoticesPage />} />
           <Route path="/governance" element={<GovernancePage />} />
           <Route path="/kyc" element={<KycReviewPage />} />
@@ -298,6 +307,10 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
+          <Route path="/finance-erp" element={<CommunityFinanceErpPage />} />
+          <Route path="/maintenance" element={<CommunityMaintenancePage />} />
+          <Route path="/governance-ext" element={<CommunityGovernanceExtPage />} />
+          <Route path="/community-access" element={<CommunityAccessModerationPage />} />
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
           <Route path="/workforce" element={<WorkforcePage />} />
           <Route path="/procurement" element={<ProcurementRouteGate user={user} />} />
