@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createHubApi } from '@manacommunityapp/api-sdk';
-import type { GovernanceMeetingSummary, GovernanceProposalSummary } from '@manacommunityapp/types';
+import { createHubApi, type GovernanceProposal, type GovernanceProposalCategory } from '@manacommunityapp/api-sdk';
+import type { GovernanceMeetingSummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, Textarea } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const hubApi = createHubApi(api);
+const CATEGORIES: GovernanceProposalCategory[] = ['GOVERNANCE', 'FINANCE', 'INFRASTRUCTURE', 'SECURITY', 'AMENITIES'];
 
 export default function GovernancePage() {
-  const [proposals, setProposals] = useState<GovernanceProposalSummary[]>([]);
+  const [proposals, setProposals] = useState<GovernanceProposal[]>([]);
   const [meetings, setMeetings] = useState<GovernanceMeetingSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -16,14 +17,15 @@ export default function GovernancePage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<GovernanceProposalCategory>('GOVERNANCE');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const [propsList, meetList] = await Promise.all([
-        hubApi.getGovernanceProposals().catch(() => []),
-        hubApi.getGovernanceMeetings().catch(() => []),
+        hubApi.getGovernanceProposals(),
+        hubApi.getGovernanceMeetings(),
       ]);
       setProposals(propsList);
       setMeetings(meetList);
@@ -43,7 +45,7 @@ export default function GovernancePage() {
     setError('');
     setNotice('');
     try {
-      await hubApi.createGovernanceProposal({ title: title.trim(), description: description.trim() });
+      await hubApi.createGovernanceProposal({ title: title.trim(), description: description.trim(), category });
       setTitle('');
       setDescription('');
       setNotice('Governance proposal created.');
@@ -55,15 +57,16 @@ export default function GovernancePage() {
     }
   }
 
-  async function vote(proposalId: number, choice: 'YES' | 'NO' | 'ABSTAIN') {
+  async function support(proposalId: number) {
     setSaving(true);
     setError('');
+    setNotice('');
     try {
-      await hubApi.castGovernanceVote(proposalId, choice);
-      setNotice(`Vote (${choice}) recorded.`);
+      await hubApi.supportGovernanceProposal(proposalId);
+      setNotice('Your support has been recorded.');
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not record vote.');
+      setError(cause instanceof Error ? cause.message : 'Could not record your support.');
     } finally {
       setSaving(false);
     }
@@ -72,8 +75,8 @@ export default function GovernancePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Association Governance & Voting"
-        description="Manage RWA/society resolutions, secret ballot proposals, and AGM/committee meetings."
+        title="Association Governance"
+        description="Raise and support RWA/society proposals, and follow AGM and committee meetings."
         actions={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>Refresh</Button>}
       />
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
@@ -84,6 +87,9 @@ export default function GovernancePage() {
           <h2 className="font-semibold">New resolution / proposal</h2>
           <form className="space-y-3" onSubmit={submitProposal}>
             <Input required placeholder="Proposal title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <select aria-label="Category" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={category} onChange={(e) => setCategory(e.target.value as GovernanceProposalCategory)}>
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c.charAt(0) + c.slice(1).toLowerCase()}</option>)}
+            </select>
             <Textarea required rows={3} placeholder="Resolution details and financial/operational impact..." value={description} onChange={(e) => setDescription(e.target.value)} />
             <Button type="submit" size="sm" disabled={saving}>{saving ? 'Submitting…' : 'Create proposal'}</Button>
           </form>
@@ -103,9 +109,10 @@ export default function GovernancePage() {
                   </div>
                   {p.description ? <p className="text-sm text-slate-600">{p.description}</p> : null}
                   <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <Button size="sm" variant="outline" disabled={saving} onClick={() => void vote(p.id, 'YES')}>Yes ({p.yesVotes ?? 0})</Button>
-                    <Button size="sm" variant="outline" disabled={saving} onClick={() => void vote(p.id, 'NO')}>No ({p.noVotes ?? 0})</Button>
-                    <Button size="sm" variant="outline" disabled={saving} onClick={() => void vote(p.id, 'ABSTAIN')}>Abstain ({p.abstainVotes ?? 0})</Button>
+                    <Button size="sm" variant="outline" disabled={saving || p.hasUserSupported} onClick={() => void support(Number(p.id))}>
+                      {p.hasUserSupported ? 'Supported' : 'Support'}
+                    </Button>
+                    <span className="text-xs text-slate-500">{p.supportCount} of {p.supportThreshold} supporters needed</span>
                   </div>
                 </CardContent>
               </Card>

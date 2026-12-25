@@ -1,22 +1,34 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createAutomationApi, createEcosystemApi, type AutomationReceiptParseResult } from '@manacommunityapp/api-sdk';
+import {
+  createAutomationApi,
+  createEcosystemApi,
+  type AutomationReceiptParseResult,
+  type SmartMeterUtility,
+  type TaxRuleVersion,
+} from '@manacommunityapp/api-sdk';
 import type {
   AdTechCampaignSummary,
   AssetAuditDashboard,
   MoveRequestSummary,
   SmartMeterSummary,
-  StatutoryTaxRule,
 } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard, Textarea } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { downloadText, financialYear, gstPercent, localIsoDate } from './lib/enterpriseOps';
 
 const eco = createEcosystemApi(api);
 const automationApi = createAutomationApi();
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : 'Please try again.');
+const selectClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+const SNAG_CATEGORIES = ['PLUMBING', 'ELECTRICAL', 'CIVIL', 'PAINTING', 'CARPENTRY', 'WATERPROOFING', 'FLOORING', 'GLASS_ALUMINUM', 'HVAC', 'FIRE_SAFETY', 'ELEVATOR', 'LANDSCAPING'];
+const SNAG_SEVERITIES = ['CRITICAL', 'MAJOR', 'MINOR', 'COSMETIC'];
+const SNAG_ROOMS = ['LIVING_ROOM', 'MASTER_BEDROOM', 'BEDROOM_2', 'BEDROOM_3', 'KITCHEN', 'BATHROOM_MASTER', 'BATHROOM_COMMON', 'BALCONY', 'UTILITY', 'ENTRANCE_FOYER', 'CORRIDOR', 'PARKING', 'TERRACE', 'COMMON_AREA', 'STAIRCASE', 'LOBBY'];
+const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
 
 interface SnagDashboard {
   totalSnags?: number;
-  openSnags?: number;
-  resolvedSnags?: number;
+  openBlockers?: number;
+  byStatus?: Record<string, number>;
 }
 
 interface ClubhouseOrder {
@@ -30,34 +42,49 @@ interface ClubhouseOrder {
 export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { communityId?: number }) {
   const [meters, setMeters] = useState<SmartMeterSummary[]>([]);
   const [campaigns, setCampaigns] = useState<AdTechCampaignSummary[]>([]);
-  const [taxRules, setTaxRules] = useState<StatutoryTaxRule[]>([]);
+  const [taxRules, setTaxRules] = useState<TaxRuleVersion[]>([]);
   const [moves, setMoves] = useState<MoveRequestSummary[]>([]);
   const [audit, setAudit] = useState<AssetAuditDashboard>({});
   const [snagDash, setSnagDash] = useState<SnagDashboard>({});
   const [clubOrders, setClubOrders] = useState<ClubhouseOrder[]>([]);
   const [meterNo, setMeterNo] = useState('');
-  const [ruleName, setRuleName] = useState('');
+  const [meterFlat, setMeterFlat] = useState('');
+  const [meterType, setMeterType] = useState<SmartMeterUtility>('ELECTRICITY');
+  const [gstRate, setGstRate] = useState('18');
+  const [ruleFrom, setRuleFrom] = useState(localIsoDate());
+  const [gazetteRef, setGazetteRef] = useState('');
   const [snagFlat, setSnagFlat] = useState('');
   const [snagDesc, setSnagDesc] = useState('');
+  const [snagTower, setSnagTower] = useState('');
+  const [snagFloor, setSnagFloor] = useState('');
+  const [snagCategory, setSnagCategory] = useState('PLUMBING');
+  const [snagSeverity, setSnagSeverity] = useState('MAJOR');
+  const [snagRoom, setSnagRoom] = useState('LIVING_ROOM');
   const [tallyResult, setTallyResult] = useState('');
   const [receiptText, setReceiptText] = useState('');
   const [parsedReceipt, setParsedReceipt] = useState<AutomationReceiptParseResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [failed, setFailed] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      const missing: string[] = [];
+      const orElse = <T,>(name: string, request: Promise<T>, fallback: T) =>
+        request.catch(() => { missing.push(name); return fallback; });
       const [m, c, t, mv, au, sn, co] = await Promise.all([
-        eco.getSmartMeters().catch(() => []),
-        eco.getAdCampaigns().catch(() => []),
-        eco.getStatutoryTaxRules().catch(() => []),
-        eco.getMoveRequests().catch(() => []),
-        eco.getAssetAuditDashboard().catch(() => ({})),
-        api.get<SnagDashboard>('/builder-handover/snags/dashboard').catch(() => ({})),
-        api.get<ClubhouseOrder[]>(`/clubhouse/pos/orders?societyId=${communityId}`).catch(() => []),
+        orElse('smart meters', eco.getSmartMeters(), []),
+        orElse('ad campaigns', eco.getAdCampaigns(), []),
+        orElse('tax rules', eco.getStatutoryTaxRules(), []),
+        orElse('move requests', eco.getMoveRequests(), []),
+        orElse('assets', eco.getAssetAuditDashboard(), {}),
+        orElse('snags', api.get<SnagDashboard>('/builder-handover/snags/dashboard'), {}),
+        orElse('clubhouse orders', api.get<ClubhouseOrder[]>(`/clubhouse/pos/orders?societyId=${communityId}`), []),
       ]);
+      setFailed(missing);
       setMeters(Array.isArray(m) ? m : []);
       setCampaigns(Array.isArray(c) ? c : []);
       setTaxRules(Array.isArray(t) ? t : []);
@@ -74,13 +101,18 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
 
   async function addMeter(event: FormEvent) {
     event.preventDefault();
-    if (!meterNo.trim()) return;
+    if (!meterNo.trim() || !meterFlat.trim()) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
-      await eco.createSmartMeter({ meterNumber: meterNo.trim(), utilityType: 'ELECTRICITY', unit: 'kWh' });
+      await eco.createSmartMeter({ meterNumber: meterNo.trim(), utilityType: meterType, flatNumber: meterFlat.trim() });
       setMeterNo('');
+      setMeterFlat('');
       setNotice('Smart meter registered.');
       await load();
+    } catch (cause) {
+      setError(`Could not register the meter. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -88,13 +120,24 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
 
   async function addRule(event: FormEvent) {
     event.preventDefault();
-    if (!ruleName.trim()) return;
+    const rate = Number(gstRate);
+    if (!gazetteRef.trim() || !ruleFrom || !Number.isFinite(rate) || rate < 0 || rate > 100) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
-      await eco.createStatutoryTaxRule({ ruleName: ruleName.trim(), taxType: 'GST', ratePercent: 18 });
-      setRuleName('');
-      setNotice('Statutory tax rule added.');
+      await eco.createStatutoryTaxRule({
+        ruleFamily: 'GST_MAINTENANCE',
+        fyCode: financialYear(ruleFrom),
+        effectiveFrom: ruleFrom,
+        gazetteRef: gazetteRef.trim(),
+        ruleSpec: { gstRateBps: Math.round(rate * 100) },
+      });
+      setGazetteRef('');
+      setNotice(`Maintenance GST of ${rate}% published from ${ruleFrom}.`);
       await load();
+    } catch (cause) {
+      setError(`Could not publish the tax rule. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -102,22 +145,26 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
 
   async function logSnag(event: FormEvent) {
     event.preventDefault();
-    if (!snagFlat.trim() || !snagDesc.trim()) return;
+    if (!snagFlat.trim() || !snagTower.trim() || !snagDesc.trim()) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
       await api.post('/builder-handover/snags/log', {
         flatNumber: snagFlat.trim(),
-        towerName: 'Tower A',
-        floor: 1,
-        category: 'PLUMBING',
-        severity: 'MEDIUM',
-        roomLocation: 'LIVING_ROOM',
+        towerName: snagTower.trim(),
+        floor: Number(snagFloor),
+        category: snagCategory,
+        severity: snagSeverity,
+        roomLocation: snagRoom,
         description: snagDesc.trim(),
       });
       setSnagFlat('');
       setSnagDesc('');
       setNotice('Builder handover snag logged.');
       await load();
+    } catch (cause) {
+      setError(`Could not log the snag. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -125,13 +172,18 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
 
   async function runTallyExport(kind: 'sales-vouchers' | 'receipt-vouchers') {
     setBusy(true);
+    setTallyResult('');
+    setError('');
     try {
-      const today = new Date().toISOString().slice(0, 10);
-      const from = `${today.slice(0, 8)}01`;
-      const xml = await api.post<string>(`/finance/tally-export/${kind}?fromDate=${from}&toDate=${today}`, {});
-      setTallyResult(`Generated ${kind} XML (${typeof xml === 'string' ? xml.length : 0} bytes).`);
-    } catch {
-      setTallyResult(`Requested ${kind} export.`);
+      const to = localIsoDate();
+      const from = `${to.slice(0, 8)}01`;
+      const xml = await api.post<string>(`/finance/tally-export/${kind}`, {}, { params: { fromDate: from, toDate: to } });
+      if (typeof xml !== 'string' || !xml.trim()) throw new Error('The server returned an empty file.');
+      const fileName = `tally-${kind}-${from}-to-${to}.xml`;
+      downloadText(fileName, xml, 'application/xml');
+      setTallyResult(`Downloaded ${fileName}.`);
+    } catch (cause) {
+      setError(`Could not export Tally ${kind.replace('-', ' ')}. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -144,6 +196,8 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
         description="Monitor smart utility meters, community ad campaigns, GST/TDS tax rules, builder handover snags, clubhouse POS, and Tally exports."
         actions={<Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button>}
       />
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {failed.length > 0 ? <NotificationBanner variant="warning">Could not load: {failed.join(', ')}. Figures shown for these are not real.</NotificationBanner> : null}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -157,8 +211,14 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
         <div className="grid gap-4 lg:grid-cols-2">
           <Card><CardContent className="space-y-3 p-5">
             <h2 className="font-semibold">IoT Smart Meters</h2>
-            <form className="flex gap-2" onSubmit={addMeter}>
+            <form className="grid gap-2 sm:grid-cols-2" onSubmit={addMeter}>
               <Input required placeholder="Meter ID (e.g. MTR-B2-104)" value={meterNo} onChange={(e) => setMeterNo(e.target.value)} />
+              <Input required placeholder="Flat (e.g. B2-104)" value={meterFlat} onChange={(e) => setMeterFlat(e.target.value)} />
+              <select aria-label="Meter type" className={selectClass} value={meterType} onChange={(e) => setMeterType(e.target.value as SmartMeterUtility)}>
+                <option value="ELECTRICITY">Electricity</option>
+                <option value="WATER">Water</option>
+                <option value="GAS">Gas</option>
+              </select>
               <Button size="sm" type="submit" disabled={busy}>Register meter</Button>
             </form>
             {meters.map((m) => (
@@ -171,14 +231,17 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
 
           <Card><CardContent className="space-y-3 p-5">
             <h2 className="font-semibold">Statutory Accounting & Tax Rules</h2>
-            <form className="flex gap-2" onSubmit={addRule}>
-              <Input required placeholder="Tax rule name (e.g. Maintenance GST 18%)" value={ruleName} onChange={(e) => setRuleName(e.target.value)} />
-              <Button size="sm" type="submit" disabled={busy}>Add tax rule</Button>
+            <form className="grid gap-2 sm:grid-cols-2" onSubmit={addRule}>
+              <Input required type="number" min="0" max="100" step="0.01" aria-label="Maintenance GST rate %" placeholder="Maintenance GST %" value={gstRate} onChange={(e) => setGstRate(e.target.value)} />
+              <Input required type="date" aria-label="Effective from" value={ruleFrom} onChange={(e) => setRuleFrom(e.target.value)} />
+              <Input required placeholder="Gazette / circular reference" value={gazetteRef} onChange={(e) => setGazetteRef(e.target.value)} />
+              <Button size="sm" type="submit" disabled={busy}>Publish GST rule</Button>
             </form>
+            <p className="text-xs text-slate-500">Publishing replaces the current maintenance GST rule from that date, for every community on the platform.</p>
             {taxRules.map((r) => (
-              <div key={r.id} className="flex items-center justify-between rounded border p-3 text-sm">
-                <span><strong>{r.ruleName}</strong> · {r.taxType}</span>
-                <Badge variant="success">{r.ratePercent}%</Badge>
+              <div key={r.ruleVersionId} className="flex items-center justify-between rounded border p-3 text-sm">
+                <span><strong>{r.ruleFamily.replaceAll('_', ' ')}</strong> · {r.fyCode} v{r.versionNo} · from {r.effectiveFrom}{r.effectiveTo ? ` to ${r.effectiveTo}` : ''}</span>
+                {gstPercent(r) ? <Badge variant="success">{gstPercent(r)}</Badge> : null}
               </div>
             ))}
             <div className="flex flex-wrap gap-2 pt-2">
@@ -199,7 +262,7 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
                     try {
                       const res = await automationApi.parseReceipt({ rawText: receiptText.trim() });
                       setParsedReceipt(res.data);
-                      setNotice('Receipt parsed with AI OCR.');
+                      setNotice(res.status === 'success' ? 'Receipt read by AI. Check the figures before using them.' : 'AI is unavailable, so this is a rough guess: GST is assumed to be 18%. Check every figure.');
                     } finally {
                       setBusy(false);
                     }
@@ -220,10 +283,21 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
           <Card><CardContent className="space-y-3 p-5">
             <h2 className="font-semibold">Builder Handover &amp; Snag Tracking</h2>
             <p className="text-xs text-slate-500">
-              Total Snags: {snagDash.totalSnags ?? 0} · Open: {snagDash.openSnags ?? 0} · Resolved: {snagDash.resolvedSnags ?? 0}
+              Total Snags: {snagDash.totalSnags ?? 0} · Possession blockers: {snagDash.openBlockers ?? 0} · Closed: {snagDash.byStatus?.CLOSED ?? 0}
             </p>
             <form className="grid gap-2 sm:grid-cols-3" onSubmit={logSnag}>
               <Input required placeholder="Flat (e.g. A-502)" value={snagFlat} onChange={(e) => setSnagFlat(e.target.value)} />
+              <Input required placeholder="Tower" value={snagTower} onChange={(e) => setSnagTower(e.target.value)} />
+              <Input required type="number" min="0" placeholder="Floor" value={snagFloor} onChange={(e) => setSnagFloor(e.target.value)} />
+              <select aria-label="Snag category" className={selectClass} value={snagCategory} onChange={(e) => setSnagCategory(e.target.value)}>
+                {SNAG_CATEGORIES.map((v) => <option key={v} value={v}>{label(v)}</option>)}
+              </select>
+              <select aria-label="Snag severity" className={selectClass} value={snagSeverity} onChange={(e) => setSnagSeverity(e.target.value)}>
+                {SNAG_SEVERITIES.map((v) => <option key={v} value={v}>{label(v)}</option>)}
+              </select>
+              <select aria-label="Room" className={selectClass} value={snagRoom} onChange={(e) => setSnagRoom(e.target.value)}>
+                {SNAG_ROOMS.map((v) => <option key={v} value={v}>{label(v)}</option>)}
+              </select>
               <Input required placeholder="Snag issue summary" value={snagDesc} onChange={(e) => setSnagDesc(e.target.value)} />
               <Button size="sm" type="submit" disabled={busy}>Log snag</Button>
             </form>
