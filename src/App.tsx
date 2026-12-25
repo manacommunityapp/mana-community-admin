@@ -185,7 +185,15 @@ function CrmRouteGate({ user, children }: { user: StoredUser; children: React.Re
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname.startsWith('/cpos/crm') ? 'cpos-crm' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+  const activeItemId = location.pathname.startsWith('/analytics')
+    ? 'analytics'
+    : location.pathname.startsWith('/cpos/crm')
+      ? 'cpos-crm'
+      : location.pathname === '/cpos/properties' || location.pathname === '/cpos/leases'
+        ? 'cpos-properties'
+        : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
+          ? 'enterprise-ops'
+          : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -223,6 +231,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
     { label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
     { label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
+    { label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
+    { label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
   ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
 
   return (
@@ -282,12 +292,12 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/cpos/crm/integrations" element={<CrmRouteGate user={user}><CrmIntegrationsPage /></CrmRouteGate>} />
           <Route path="/cpos/crm/real-estate" element={<CrmRouteGate user={user}><CrmRealEstatePage /></CrmRouteGate>} />
           <Route path="/cpos/crm/workflows" element={<CrmRouteGate user={user}><CrmWorkflowsPage /></CrmRouteGate>} />
-          <Route path="/cpos/properties" element={<CposPropertiesPage communityId={user.communityId ?? 1} />} />
-          <Route path="/cpos/leases" element={<CposPropertiesPage communityId={user.communityId ?? 1} />} />
-          <Route path="/enterprise-ops" element={<CommunityEnterpriseOpsPage />} />
-          <Route path="/iot-ops" element={<CommunityEnterpriseOpsPage />} />
-          <Route path="/adtech" element={<CommunityEnterpriseOpsPage />} />
-          <Route path="/accounting" element={<CommunityEnterpriseOpsPage />} />
+          <Route path="/cpos/properties" element={<CrmRouteGate user={user}><CposPropertiesPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
+          <Route path="/cpos/leases" element={<CrmRouteGate user={user}><CposPropertiesPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
+          <Route path="/enterprise-ops" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
+          <Route path="/iot-ops" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
+          <Route path="/adtech" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
+          <Route path="/accounting" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
