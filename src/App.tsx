@@ -19,6 +19,18 @@ import NoticesPage from './NoticesPage';
 import GovernancePage from './GovernancePage';
 import KycReviewPage from './KycReviewPage';
 import ProcurementPage from './ProcurementPage';
+import CrmPipelinePage from './crm/CrmPipelinePage';
+import CrmLeadsPage from './crm/CrmLeadsPage';
+import CrmLeadDetailPage from './crm/CrmLeadDetailPage';
+import CrmAnalyticsPage from './crm/CrmAnalyticsPage';
+import CrmLeaderboardPage from './crm/CrmLeaderboardPage';
+import CrmBrokersPage from './crm/CrmBrokersPage';
+import CrmApprovalsPage from './crm/CrmApprovalsPage';
+import CrmDripAndCampaignsPage from './crm/CrmDripAndCampaignsPage';
+import CrmReportsPage from './crm/CrmReportsPage';
+import CrmIntegrationsPage from './crm/CrmIntegrationsPage';
+import CrmRealEstatePage from './crm/CrmRealEstatePage';
+import CrmWorkflowsPage from './crm/CrmWorkflowsPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -154,10 +166,24 @@ function ProcurementRouteGate({ user }: { user: StoredUser }) {
   );
 }
 
+function CrmRouteGate({ user, children }: { user: StoredUser; children: React.ReactNode }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={membersAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying CPOS CRM access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="CPOS CRM unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      {children}
+    </PortalAccessProvider>
+  );
+}
+
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname.startsWith('/cpos/crm') ? 'cpos-crm' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -174,6 +200,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'reports', label: 'Reports', href: '/reports' },
       { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
       { id: 'procurement', label: 'Procurement Hub', href: '/procurement' },
+      { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm' },
     ] },
   ];
   const subject: AccessSubject = user;
@@ -191,6 +218,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'Reports', href: '/reports', rule: reportsAccessRule },
     { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
     { label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
+    { label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
   ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
 
   return (
@@ -238,6 +266,18 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
           <Route path="/workforce" element={<WorkforcePage />} />
           <Route path="/procurement" element={<ProcurementRouteGate user={user} />} />
+          <Route path="/cpos/crm" element={<CrmRouteGate user={user}><CrmPipelinePage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/leads" element={<CrmRouteGate user={user}><CrmLeadsPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/leads/:id" element={<CrmRouteGate user={user}><CrmLeadDetailPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/analytics" element={<CrmRouteGate user={user}><CrmAnalyticsPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/leaderboard" element={<CrmRouteGate user={user}><CrmLeaderboardPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/brokers" element={<CrmRouteGate user={user}><CrmBrokersPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/approvals" element={<CrmRouteGate user={user}><CrmApprovalsPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/drip" element={<CrmRouteGate user={user}><CrmDripAndCampaignsPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/reports" element={<CrmRouteGate user={user}><CrmReportsPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/integrations" element={<CrmRouteGate user={user}><CrmIntegrationsPage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/real-estate" element={<CrmRouteGate user={user}><CrmRealEstatePage /></CrmRouteGate>} />
+          <Route path="/cpos/crm/workflows" element={<CrmRouteGate user={user}><CrmWorkflowsPage /></CrmRouteGate>} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />

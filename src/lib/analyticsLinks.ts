@@ -13,5 +13,6 @@ export function resolveCommunityAdminLink(link: string | null | undefined): stri
   if (path === "/finance" || path.startsWith("/finance/") || path === "/payments" || path.startsWith("/cfbos")) {
     return "/finance";
   }
+  if (path === "/cpos/crm" || path.startsWith("/cpos/crm/")) return path;
   return null;
 }
