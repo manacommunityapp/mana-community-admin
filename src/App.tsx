@@ -18,6 +18,7 @@ import WorkforcePage from './WorkforcePage';
 import NoticesPage from './NoticesPage';
 import GovernancePage from './GovernancePage';
 import KycReviewPage from './KycReviewPage';
+import ProcurementPage from './ProcurementPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -139,10 +140,24 @@ function ReportsRouteGate({ user }: { user: StoredUser }) {
   );
 }
 
+function ProcurementRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={membersAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying procurement hub access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Procurement Hub unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <ProcurementPage />
+    </PortalAccessProvider>
+  );
+}
+
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : 'overview';
+  const activeItemId = location.pathname.startsWith('/analytics') ? 'analytics' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -158,6 +173,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'complaints', label: 'Complaints', href: '/complaints' },
       { id: 'reports', label: 'Reports', href: '/reports' },
       { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
+      { id: 'procurement', label: 'Procurement Hub', href: '/procurement' },
     ] },
   ];
   const subject: AccessSubject = user;
@@ -174,6 +190,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'Finance', href: '/finance', rule: financeAccessRule },
     { label: 'Reports', href: '/reports', rule: reportsAccessRule },
     { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
+    { label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
   ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
 
   return (
@@ -220,6 +237,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
           <Route path="/workforce" element={<WorkforcePage />} />
+          <Route path="/procurement" element={<ProcurementRouteGate user={user} />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
