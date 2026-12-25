@@ -31,6 +31,8 @@ import CrmReportsPage from './crm/CrmReportsPage';
 import CrmIntegrationsPage from './crm/CrmIntegrationsPage';
 import CrmRealEstatePage from './crm/CrmRealEstatePage';
 import CrmWorkflowsPage from './crm/CrmWorkflowsPage';
+import CposPropertiesPage from './CposPropertiesPage';
+import CommunityEnterpriseOpsPage from './CommunityEnterpriseOpsPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -201,6 +203,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
       { id: 'procurement', label: 'Procurement Hub', href: '/procurement' },
       { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm' },
+      { id: 'cpos-properties', label: 'CPOS Properties & Leases', href: '/cpos/properties' },
+      { id: 'enterprise-ops', label: 'IoT, AdTech & Accounting', href: '/enterprise-ops' },
     ] },
   ];
   const subject: AccessSubject = user;
@@ -278,6 +282,12 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/cpos/crm/integrations" element={<CrmRouteGate user={user}><CrmIntegrationsPage /></CrmRouteGate>} />
           <Route path="/cpos/crm/real-estate" element={<CrmRouteGate user={user}><CrmRealEstatePage /></CrmRouteGate>} />
           <Route path="/cpos/crm/workflows" element={<CrmRouteGate user={user}><CrmWorkflowsPage /></CrmRouteGate>} />
+          <Route path="/cpos/properties" element={<CposPropertiesPage communityId={user.communityId ?? 1} />} />
+          <Route path="/cpos/leases" element={<CposPropertiesPage communityId={user.communityId ?? 1} />} />
+          <Route path="/enterprise-ops" element={<CommunityEnterpriseOpsPage />} />
+          <Route path="/iot-ops" element={<CommunityEnterpriseOpsPage />} />
+          <Route path="/adtech" element={<CommunityEnterpriseOpsPage />} />
+          <Route path="/accounting" element={<CommunityEnterpriseOpsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
