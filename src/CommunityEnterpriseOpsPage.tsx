@@ -39,7 +39,7 @@ interface ClubhouseOrder {
   status?: string;
 }
 
-export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { communityId?: number }) {
+export default function CommunityEnterpriseOpsPage({ communityId = 1, canPublishTaxRules = false }: { communityId?: number; canPublishTaxRules?: boolean }) {
   const [meters, setMeters] = useState<SmartMeterSummary[]>([]);
   const [campaigns, setCampaigns] = useState<AdTechCampaignSummary[]>([]);
   const [taxRules, setTaxRules] = useState<TaxRuleVersion[]>([]);
@@ -231,6 +231,7 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
 
           <Card><CardContent className="space-y-3 p-5">
             <h2 className="font-semibold">Statutory Accounting & Tax Rules</h2>
+            {canPublishTaxRules ? (<>
             <form className="grid gap-2 sm:grid-cols-2" onSubmit={addRule}>
               <Input required type="number" min="0" max="100" step="0.01" aria-label="Maintenance GST rate %" placeholder="Maintenance GST %" value={gstRate} onChange={(e) => setGstRate(e.target.value)} />
               <Input required type="date" aria-label="Effective from" value={ruleFrom} onChange={(e) => setRuleFrom(e.target.value)} />
@@ -238,6 +239,7 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
               <Button size="sm" type="submit" disabled={busy}>Publish GST rule</Button>
             </form>
             <p className="text-xs text-slate-500">Publishing replaces the current maintenance GST rule from that date, for every community on the platform.</p>
+            </>) : <p className="text-xs text-slate-500">GST rules apply to every community and are published by the platform team.</p>}
             {taxRules.map((r) => (
               <div key={r.ruleVersionId} className="flex items-center justify-between rounded border p-3 text-sm">
                 <span><strong>{r.ruleFamily.replaceAll('_', ' ')}</strong> · {r.fyCode} v{r.versionNo} · from {r.effectiveFrom}{r.effectiveTo ? ` to ${r.effectiveTo}` : ''}</span>
