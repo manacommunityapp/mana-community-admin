@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createEcosystemApi } from '@manacommunityapp/api-sdk';
+import {
+  createAutomationApi,
+  createEcosystemApi,
+  type AutomationLeaseEscalationResult,
+  type AutomationTenantKycResult,
+  type AutomationTrustCheckDecision,
+} from '@manacommunityapp/api-sdk';
 import type { CposLeaseSummary, CposOccupancySummary, CposPropertySummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const eco = createEcosystemApi(api);
+const automationApi = createAutomationApi();
 
 export default function CposPropertiesPage({ communityId = 1 }: { communityId?: number }) {
   const [properties, setProperties] = useState<CposPropertySummary[]>([]);
@@ -13,6 +20,14 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
+  const [tenantName, setTenantName] = useState('Blue Dart Retail Express');
+  const [tenantGstin, setTenantGstin] = useState('29AABCS1429B1Z1');
+  const [baseRent, setBaseRent] = useState('100000');
+  const [escalationPct, setEscalationPct] = useState('10');
+  const [kycResult, setKycResult] = useState<AutomationTenantKycResult | null>(null);
+  const [rentResult, setRentResult] = useState<AutomationLeaseEscalationResult | null>(null);
+  const [trustDecision, setTrustDecision] = useState<AutomationTrustCheckDecision | null>(null);
+  const [trustApproved, setTrustApproved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -34,6 +49,33 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
   }, [communityId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function runCommercialAi() {
+    setBusy(true);
+    setTrustApproved(false);
+    try {
+      const [kyc, rent] = await Promise.all([
+        automationApi.screenCommercialTenantKyc({ tenantName: tenantName.trim(), gstin: tenantGstin.trim() }),
+        automationApi.calculateLeaseEscalation({
+          currentMonthlyRent: Number(baseRent) || 100000,
+          escalationPercentage: Number(escalationPct) || 10,
+        }),
+      ]);
+      setKycResult(kyc.data);
+      setRentResult(rent.data);
+      setTrustDecision(
+        automationApi.evaluateTrustCheck({
+          actionKey: 'cpos-lease-escalation-and-kyc',
+          summary: `Apply lease escalation for ${tenantName}`,
+          financialImpactInr: rent.data.netPayableByTenant,
+          mutatesLegalOrKyc: true,
+        }),
+      );
+      setNotice('AI commercial KYC & rent escalation analysis ready.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function addProperty(event: FormEvent) {
     event.preventDefault();
@@ -103,6 +145,45 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
           </CardContent></Card>
         </div>
       )}
+
+      <Card><CardContent className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">AI Commercial Copilot (Tenant KYC &amp; Lease Escalation)</h2>
+            <p className="text-xs text-slate-500">Runs n8n KYC compliance &amp; GST/TDS escalation workflows with Human-in-the-Loop Trust Check.</p>
+          </div>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void runCommercialAi()}>Run AI Lease &amp; KYC Check</Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Input placeholder="Commercial tenant name" value={tenantName} onChange={(e) => setTenantName(e.target.value)} />
+          <Input placeholder="Tenant GSTIN" value={tenantGstin} onChange={(e) => setTenantGstin(e.target.value)} />
+          <Input type="number" placeholder="Current rent ₹" value={baseRent} onChange={(e) => setBaseRent(e.target.value)} />
+          <Input type="number" placeholder="Escalation %" value={escalationPct} onChange={(e) => setEscalationPct(e.target.value)} />
+        </div>
+        {kycResult && rentResult ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border p-3 text-sm space-y-1">
+              <div className="flex items-center justify-between font-semibold"><span>KYC Verdict</span><Badge variant={kycResult.gstinValid ? 'success' : 'warning'}>{kycResult.kycVerdict}</Badge></div>
+              <p className="text-slate-600">{kycResult.summary}</p>
+            </div>
+            <div className="rounded-lg border p-3 text-sm space-y-1">
+              <div className="flex items-center justify-between font-semibold"><span>Net Payable (incl. GST − TDS)</span><Badge variant="info">₹{rentResult.netPayableByTenant.toLocaleString()}</Badge></div>
+              <p className="text-slate-600">Escalated: ₹{rentResult.escalatedMonthlyRent.toLocaleString()} · GST: ₹{rentResult.gstAmount.toLocaleString()} · TDS: ₹{rentResult.tdsDeduction.toLocaleString()}</p>
+            </div>
+          </div>
+        ) : null}
+        {trustDecision ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">Human-in-the-Loop Trust Check · {trustDecision.riskLevel} RISK</span>
+              {trustApproved ? <Badge variant="success">Approved by Admin</Badge> : (
+                <Button size="sm" onClick={() => { setTrustApproved(true); setNotice('Commercial AI terms approved via Trust Check.'); }}>Approve AI recommendation</Button>
+              )}
+            </div>
+            <p>{trustDecision.reasons.join(' ')}</p>
+          </div>
+        ) : null}
+      </CardContent></Card>
     </div>
   );
 }

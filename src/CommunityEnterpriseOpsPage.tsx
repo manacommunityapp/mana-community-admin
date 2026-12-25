@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createEcosystemApi } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createEcosystemApi, type AutomationReceiptParseResult } from '@manacommunityapp/api-sdk';
 import type {
   AdTechCampaignSummary,
   AssetAuditDashboard,
@@ -7,10 +7,11 @@ import type {
   SmartMeterSummary,
   StatutoryTaxRule,
 } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard, Textarea } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const eco = createEcosystemApi(api);
+const automationApi = createAutomationApi();
 
 interface SnagDashboard {
   totalSnags?: number;
@@ -39,6 +40,8 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
   const [snagFlat, setSnagFlat] = useState('');
   const [snagDesc, setSnagDesc] = useState('');
   const [tallyResult, setTallyResult] = useState('');
+  const [receiptText, setReceiptText] = useState('');
+  const [parsedReceipt, setParsedReceipt] = useState<AutomationReceiptParseResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -183,6 +186,34 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1 }: { commun
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void runTallyExport('receipt-vouchers')}>Export Tally Receipts XML</Button>
             </div>
             {tallyResult ? <p className="text-xs text-emerald-700">{tallyResult}</p> : null}
+            <div className="space-y-2 border-t pt-3">
+              <div className="text-xs font-semibold text-slate-700">AI Receipt OCR Parser</div>
+              <Textarea rows={2} placeholder="Paste receipt text or vendor bill summary..." value={receiptText} onChange={(e) => setReceiptText(e.target.value)} />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !receiptText.trim()}
+                onClick={() =>
+                  void (async () => {
+                    setBusy(true);
+                    try {
+                      const res = await automationApi.parseReceipt({ rawText: receiptText.trim() });
+                      setParsedReceipt(res.data);
+                      setNotice('Receipt parsed with AI OCR.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  })()
+                }
+              >
+                AI Parse Receipt
+              </Button>
+              {parsedReceipt ? (
+                <p className="text-xs text-indigo-800">
+                  Parsed: <strong>{parsedReceipt.merchantName}</strong> · ₹{parsedReceipt.totalAmount.toLocaleString()} (GST ₹{parsedReceipt.taxAmount.toLocaleString()}) · {parsedReceipt.category}
+                </p>
+              ) : null}
+            </div>
             {moves.length > 0 ? <p className="text-xs text-slate-500">Pending Move Requests: {moves.length}</p> : null}
           </CardContent></Card>
 

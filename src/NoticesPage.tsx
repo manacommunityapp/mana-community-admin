@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createHubApi } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createHubApi, type AutomationTrustCheckDecision } from '@manacommunityapp/api-sdk';
 import type { CommunityNoticeSummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, Textarea } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const hubApi = createHubApi(api);
+const automationApi = createAutomationApi();
 
 export default function NoticesPage() {
   const [notices, setNotices] = useState<CommunityNoticeSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [trustCheck, setTrustCheck] = useState<AutomationTrustCheckDecision | null>(null);
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -33,6 +36,32 @@ export default function NoticesPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function formatWithAi() {
+    if (!title.trim() || !content.trim()) return;
+    setAiBusy(true);
+    setError('');
+    try {
+      const formatted = await automationApi.formatStatutoryNotice({
+        title: title.trim(),
+        draftBody: content.trim(),
+        priority,
+      });
+      setTitle(formatted.data.formattedTitle);
+      setContent(formatted.data.formattedBody);
+      if (formatted.data.requiresAcknowledgement) setRequiresAck(true);
+      setTrustCheck(
+        automationApi.evaluateTrustCheck({
+          actionKey: 'notice-broadcast',
+          summary: `Broadcast statutory notice: ${formatted.data.formattedTitle}`,
+          broadcastsToCommunity: true,
+        }),
+      );
+      setStatusMsg('AI statutory formatting applied. Review Trust Check before publishing.');
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || !content.trim()) return;
@@ -51,6 +80,7 @@ export default function NoticesPage() {
       setContent('');
       setPinned(false);
       setRequiresAck(false);
+      setTrustCheck(null);
       setStatusMsg('Announcement published.');
       await load();
     } catch (cause) {
@@ -85,7 +115,21 @@ export default function NoticesPage() {
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Pin notice</label>
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={requiresAck} onChange={(e) => setRequiresAck(e.target.checked)} /> Require acknowledgement</label>
             </div>
-            <Button type="submit" size="sm" disabled={saving}>{saving ? 'Publishing…' : 'Publish announcement'}</Button>
+            {trustCheck ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-1">
+                <div className="flex items-center gap-2 font-semibold">
+                  <span>Human-in-the-Loop Trust Check</span>
+                  <Badge variant="warning">{trustCheck.riskLevel} RISK</Badge>
+                </div>
+                <p>{trustCheck.reasons.join(' ')}</p>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={aiBusy || !title.trim() || !content.trim()} onClick={() => void formatWithAi()}>
+                {aiBusy ? 'Formatting…' : 'AI Statutory Formatter'}
+              </Button>
+              <Button type="submit" size="sm" disabled={saving}>{saving ? 'Publishing…' : 'Publish announcement'}</Button>
+            </div>
           </form>
         </CardContent>
       </Card>
