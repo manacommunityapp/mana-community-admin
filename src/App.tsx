@@ -34,6 +34,7 @@ import CrmWorkflowsPage from './crm/CrmWorkflowsPage';
 import CposPropertiesPage from './CposPropertiesPage';
 import CommunityEnterpriseOpsPage from './CommunityEnterpriseOpsPage';
 import AcademyGovernancePage from './AcademyGovernancePage';
+import WellnessAdminPage from './WellnessAdminPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -209,7 +210,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : location.pathname.startsWith('/academy') ? 'academy' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -230,6 +231,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm' },
       { id: 'cpos-properties', label: 'CPOS Properties & Leases', href: '/cpos/properties' },
       { id: 'enterprise-ops', label: 'IoT, AdTech & Accounting', href: '/enterprise-ops' },
+      { id: 'wellness-basket', label: 'Wellness Basket', href: '/wellness-basket' },
     ] },
   ];
   const subject: AccessSubject = user;
@@ -251,6 +253,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
     { label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
     { label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
+    { label: 'Wellness Basket', href: '/wellness-basket', rule: communityAdminRule },
   ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
 
   return (
@@ -318,6 +321,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/iot-ops" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
           <Route path="/adtech" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
           <Route path="/accounting" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
+          <Route path="/wellness-basket" element={<WellnessAdminPage canTriggerOrders={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
+          <Route path="/wellness-basket/admin" element={<WellnessAdminPage canTriggerOrders={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
