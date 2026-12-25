@@ -12,16 +12,17 @@ import { api } from './lib/api';
 
 const eco = createEcosystemApi(api);
 const automationApi = createAutomationApi();
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : 'Please try again.');
 
 export default function CposPropertiesPage({ communityId = 1 }: { communityId?: number }) {
   const [properties, setProperties] = useState<CposPropertySummary[]>([]);
   const [leases, setLeases] = useState<CposLeaseSummary[]>([]);
-  const [occupancy, setOccupancy] = useState<CposOccupancySummary>({ totalUnits: 0, occupiedUnits: 0, vacantUnits: 0 });
+  const [occupancy, setOccupancy] = useState<CposOccupancySummary | null>(null);
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
-  const [tenantName, setTenantName] = useState('Blue Dart Retail Express');
-  const [tenantGstin, setTenantGstin] = useState('29AABCS1429B1Z1');
+  const [tenantName, setTenantName] = useState('');
+  const [tenantGstin, setTenantGstin] = useState('');
   const [baseRent, setBaseRent] = useState('100000');
   const [escalationPct, setEscalationPct] = useState('10');
   const [kycResult, setKycResult] = useState<AutomationTenantKycResult | null>(null);
@@ -31,17 +32,19 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [aiFallback, setAiFallback] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [propsList, occ, leaseList] = await Promise.all([
         eco.getCposProperties(communityId).catch(() => []),
-        eco.getCposOccupancy(communityId).catch(() => ({ totalUnits: 0, occupiedUnits: 0, vacantUnits: 0 })),
+        eco.getCposOccupancy(communityId).catch(() => null),
         eco.getCposLeases().catch(() => []),
       ]);
       setProperties(Array.isArray(propsList) ? propsList : []);
-      setOccupancy(occ || { totalUnits: 0, occupiedUnits: 0, vacantUnits: 0 });
+      setOccupancy(occ);
       setLeases(Array.isArray(leaseList) ? leaseList : []);
     } finally {
       setLoading(false);
@@ -51,7 +54,13 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
   useEffect(() => { void load(); }, [load]);
 
   async function runCommercialAi() {
+    if (!tenantName.trim() || !tenantGstin.trim()) {
+      setError('Enter the tenant name and GSTIN first.');
+      return;
+    }
     setBusy(true);
+    setNotice('');
+    setError('');
     setTrustApproved(false);
     try {
       const [kyc, rent] = await Promise.all([
@@ -61,6 +70,7 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
           escalationPercentage: Number(escalationPct) || 10,
         }),
       ]);
+      setAiFallback(kyc.status !== 'success');
       setKycResult(kyc.data);
       setRentResult(rent.data);
       setTrustDecision(
@@ -71,7 +81,9 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
           mutatesLegalOrKyc: true,
         }),
       );
-      setNotice('AI commercial KYC & rent escalation analysis ready.');
+      setNotice(kyc.status === 'success' ? 'Commercial KYC and rent analysis ready.' : 'Rent calculated. KYC screening is unavailable, so the tenant has not been screened.');
+    } catch (cause) {
+      setError(`Could not run the check. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -81,6 +93,8 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
     event.preventDefault();
     if (!code.trim() || !title.trim()) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
       await eco.createCposProperty({
         propertyCode: code.trim(),
@@ -93,6 +107,8 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
       setPrice('');
       setNotice('CPOS property unit registered.');
       await load();
+    } catch (cause) {
+      setError(`Could not register the property. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -105,12 +121,13 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
         description="Unified property inventory, unit occupancy metrics, and tenancy lease agreements."
         actions={<Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button>}
       />
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Total Units" value={String(occupancy.totalUnits ?? properties.length)} />
-        <StatCard label="Occupied" value={String(occupancy.occupiedUnits ?? 0)} />
-        <StatCard label="Vacant" value={String(occupancy.vacantUnits ?? 0)} />
+        <StatCard label="Total Units" value={String(occupancy?.totalUnits ?? 'Unavailable')} />
+        <StatCard label="Occupied" value={String(occupancy?.occupiedUnits ?? 'Unavailable')} />
+        <StatCard label="Vacant" value={String(occupancy?.vacantUnits ?? 'Unavailable')} />
       </div>
 
       <Card><CardContent className="space-y-3 p-5">
@@ -163,7 +180,7 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
         {kycResult && rentResult ? (
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-lg border p-3 text-sm space-y-1">
-              <div className="flex items-center justify-between font-semibold"><span>KYC Verdict</span><Badge variant={kycResult.gstinValid ? 'success' : 'warning'}>{kycResult.kycVerdict}</Badge></div>
+              <div className="flex items-center justify-between font-semibold"><span>KYC Verdict</span><Badge variant={!aiFallback && kycResult.kycVerdict === 'CLEARED' ? 'success' : 'warning'}>{aiFallback ? 'NOT SCREENED' : kycResult.kycVerdict}</Badge></div>
               <p className="text-slate-600">{kycResult.summary}</p>
             </div>
             <div className="rounded-lg border p-3 text-sm space-y-1">
