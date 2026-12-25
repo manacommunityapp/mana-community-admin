@@ -33,11 +33,13 @@ import CrmRealEstatePage from './crm/CrmRealEstatePage';
 import CrmWorkflowsPage from './crm/CrmWorkflowsPage';
 import CposPropertiesPage from './CposPropertiesPage';
 import CommunityEnterpriseOpsPage from './CommunityEnterpriseOpsPage';
+import AcademyGovernancePage from './AcademyGovernancePage';
 import './index.css';
 
 const auth = createAuthApi(api);
 const communityAdminRule = { ...getPortalAccessRule('community-admin'), requireCommunity: true, allowSuperAdmin: false };
 const membersAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ADMIN_HUB'] };
+const academyAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ACADEMY', 'ADMIN_HUB'] };
 const eventsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_EVENTS], anyModules: ['EVENTS'] };
 const facilitiesAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_RESOURCE_BOOKING], anyModules: ['BOOKINGS'] };
 const bookingApprovalsRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: ['Manage Resources'], anyModules: ['BOOKINGS'] };
@@ -182,6 +184,20 @@ function CrmRouteGate({ user, children }: { user: StoredUser; children: React.Re
   );
 }
 
+function AcademyRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={academyAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying Community Academy governance access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Community Academy unavailable" description={decision.message} /></CardContent></Card>}
+    >
+      <AcademyGovernancePage />
+    </PortalAccessProvider>
+  );
+}
+
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -193,7 +209,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : location.pathname.startsWith('/academy') ? 'academy' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -210,6 +226,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'reports', label: 'Reports', href: '/reports' },
       { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
       { id: 'procurement', label: 'Procurement Hub', href: '/procurement' },
+      { id: 'academy', label: 'Community Academy', href: '/academy' },
       { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm' },
       { id: 'cpos-properties', label: 'CPOS Properties & Leases', href: '/cpos/properties' },
       { id: 'enterprise-ops', label: 'IoT, AdTech & Accounting', href: '/enterprise-ops' },
@@ -230,6 +247,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'Reports', href: '/reports', rule: reportsAccessRule },
     { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
     { label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
+    { label: 'Community Academy', href: '/academy', rule: academyAccessRule },
     { label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
     { label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
     { label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
@@ -280,6 +298,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/reports" element={<ReportsRouteGate user={user} />} />
           <Route path="/workforce" element={<WorkforcePage />} />
           <Route path="/procurement" element={<ProcurementRouteGate user={user} />} />
+          <Route path="/academy" element={<AcademyRouteGate user={user} />} />
+          <Route path="/academy/admin" element={<AcademyRouteGate user={user} />} />
           <Route path="/cpos/crm" element={<CrmRouteGate user={user}><CrmPipelinePage /></CrmRouteGate>} />
           <Route path="/cpos/crm/leads" element={<CrmRouteGate user={user}><CrmLeadsPage /></CrmRouteGate>} />
           <Route path="/cpos/crm/leads/:id" element={<CrmRouteGate user={user}><CrmLeadDetailPage /></CrmRouteGate>} />
