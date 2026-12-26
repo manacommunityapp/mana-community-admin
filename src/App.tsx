@@ -7,6 +7,7 @@ import { createAuthApi, ManaApiError, type CommunityRoleContext, type StoredUser
 import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import MembersPage from './MembersPage';
+import AccessControlPage from './AccessControlPage';
 import EventsPage from './EventsPage';
 import FacilitiesPage from './FacilitiesPage';
 import ComplaintsPage from './ComplaintsPage';
@@ -204,6 +205,11 @@ function AcademyRouteGate({ user }: { user: StoredUser }) {
   );
 }
 
+/** The server lets only administrators manage roles. For a platform administrator it edits the shared templates instead, in the Super Admin portal. */
+function managesRoles(user: StoredUser): boolean {
+  return hasAnyRole(user.role, user.roles, ['ADMIN', 'COMMUNITY_ADMIN']) && !hasAnyRole(user.role, user.roles, ['SUPER_ADMIN']);
+}
+
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -215,12 +221,13 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
       { id: 'members', label: 'Members', href: '/members' },
+      ...(managesRoles(user) ? [{ id: 'access-control', label: 'Roles & permissions', href: '/access-control' }] : []),
       { id: 'access-moderation', label: 'Approvals, Roles & Bulk', href: '/access-moderation' },
       { id: 'notices', label: 'Announcements', href: '/notices' },
       { id: 'governance', label: 'Governance & Voting', href: '/governance' },
@@ -300,6 +307,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
             </>
           )} />
           <Route path="/members" element={<MembersRouteGate user={user} />} />
+          {managesRoles(user) ? <Route path="/access-control" element={<AccessControlPage />} /> : null}
           <Route path="/access-moderation" element={<CommunityAccessModerationPage />} />
           <Route path="/notices" element={<NoticesPage />} />
           <Route path="/governance" element={<GovernancePage />} />
