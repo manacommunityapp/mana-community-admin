@@ -39,6 +39,7 @@ import CommunityFinanceErpPage from './features/admin/CommunityFinanceErpPage';
 import CommunityMaintenancePage from './features/admin/CommunityMaintenancePage';
 import CommunityGovernanceExtPage from './features/admin/CommunityGovernanceExtPage';
 import CommunityAccessModerationPage from './features/admin/CommunityAccessModerationPage';
+import CommunityEventAdminPage from './features/admin/CommunityEventAdminPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -214,7 +215,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
     { id: 'community-admin', title: 'Community administration', items: [
@@ -229,6 +230,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp' },
       { id: 'maintenance', label: 'Assets, DG, Water & AMC', href: '/maintenance' },
       { id: 'events', label: 'Events', href: '/events' },
+      { id: 'event-admin', label: 'Event Venues & Tasks', href: '/event-admin' },
       { id: 'facilities', label: 'Facilities', href: '/facilities' },
       { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings' },
       { id: 'complaints', label: 'Complaints', href: '/complaints' },
@@ -303,6 +305,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/governance" element={<GovernancePage />} />
           <Route path="/kyc" element={<KycReviewPage />} />
           <Route path="/events" element={<EventsRouteGate user={user} />} />
+          <Route path="/event-admin" element={<CommunityEventAdminPage />} />
           <Route path="/facilities" element={<FacilitiesRouteGate user={user} />} />
           <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
