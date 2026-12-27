@@ -14,5 +14,14 @@ export function resolveCommunityAdminLink(link: string | null | undefined): stri
     return "/finance";
   }
   if (path === "/cpos/crm" || path.startsWith("/cpos/crm/")) return path;
+  if (path === "/cpos/properties" || path === "/cpos/leases") return path;
+  if (path === "/governance" || path === "/kyc" || path === "/notices" || path === "/workforce" || path === "/procurement" || path === "/maintenance") {
+    return path;
+  }
+  if (path === "/academy" || path.startsWith("/academy/")) return "/academy";
+  if (path === "/wellness-basket" || path.startsWith("/wellness-basket/")) return "/wellness-basket";
+  if (path === "/enterprise-ops" || path === "/iot-ops" || path === "/adtech" || path === "/accounting") {
+    return path;
+  }
   return null;
 }
