@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AddGeneratorForm, AddWaterTankForm } from './EquipmentForms';
+import { percentFull } from '../../lib/equipment';
+import { statusLabel } from '../../lib/statusLabel';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
+import { countOf, findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
 const ext = createPortalModulesApi(api);
 type MaintTab = 'assets' | 'generators-water' | 'projects' | 'amc';
@@ -18,6 +23,7 @@ export default function CommunityMaintenancePage() {
   const [tab, setTab] = useState<MaintTab>('assets');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
   const [assets, setAssets] = useState<PortalRecord[]>([]);
@@ -45,6 +51,15 @@ export default function CommunityMaintenancePage() {
         ext.listCommunityProjects(),
         ext.listAmcContracts(),
       ]);
+      setProblems(findLoadProblems([
+        'scheduled assets',
+        'the generator summary',
+        'generators',
+        'the water summary',
+        'water tanks',
+        'projects',
+        'AMC contracts',
+      ], res));
       if (res[0].status === 'fulfilled') setAssets(res[0].value);
       if (res[1].status === 'fulfilled') setGenOverview(res[1].value);
       if (res[2].status === 'fulfilled') setGenerators(res[2].value);
@@ -66,8 +81,10 @@ export default function CommunityMaintenancePage() {
       await fn();
       setNotice({ variant: 'success', text: msg });
       await loadAll();
+      return true;
     } catch (err) {
       setNotice({ variant: 'error', text: err instanceof Error ? err.message : 'Request failed' });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -81,12 +98,13 @@ export default function CommunityMaintenancePage() {
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
 
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Scheduled Assets" value={assets.length} />
-        <StatCard label="DG Sets" value={generators.length} helper={`Fuel status: ${textOf(genOverview, 'status', 'healthStatus')}`} />
-        <StatCard label="Water Tanks" value={waterTanks.length} helper={`Quality: ${textOf(waterOverview, 'qualityStatus', 'status')}`} />
-        <StatCard label="Active AMCs & Projects" value={amcs.length + projects.length} />
+        <StatCard label="Scheduled Assets" value={countOf(problems, assets.length, 'scheduled assets')} />
+        <StatCard label="DG Sets" value={countOf(problems, generators.length, 'generators')} helper={generators.length && !problems.failed.has('the generator summary') ? `Fuel in tanks: ${textOf(genOverview, 'fuelPercentage')}%` : undefined} />
+        <StatCard label="Water Tanks" value={countOf(problems, waterTanks.length, 'water tanks')} helper={waterTanks.length && !problems.failed.has('the water summary') ? `Water stored: ${textOf(waterOverview, 'currentStoragePercentage')}%` : undefined} />
+        <StatCard label="Active AMCs & Projects" value={countOf(problems, amcs.length + projects.length, 'AMC contracts', 'projects')} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -106,7 +124,7 @@ export default function CommunityMaintenancePage() {
 
       {!loading && tab === 'assets' && (
         <div className="grid gap-3 md:grid-cols-2">
-          {assets.length === 0 ? <EmptyState title="No maintenance items" description="Assets scheduled for preventive servicing appear here." /> : assets.map((a, idx) => (
+          {problems.failed.has('scheduled assets') ? <NotLoaded /> : assets.length === 0 ? <EmptyState title="No maintenance items" description="Assets scheduled for preventive servicing appear here." /> : assets.map((a, idx) => (
             <Card key={String(a.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
               <div><p className="font-semibold">{textOf(a, 'assetName', 'name')}</p><p className="text-xs text-slate-500">Next service: {textOf(a, 'nextServiceDate', 'scheduledDate')}</p></div>
               <Badge>{textOf(a, 'status')}</Badge>
@@ -120,24 +138,26 @@ export default function CommunityMaintenancePage() {
           <Card>
             <CardHeader><CardTitle>Diesel Generators (DG Fleet)</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {generators.length === 0 ? <EmptyState title="No generators registered" description="Community DG sets appear here." /> : generators.map((g, idx) => (
-                <div key={String(g.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <div><p className="font-semibold">{textOf(g, 'name', 'code')}</p><p className="text-xs text-slate-500">Fuel: {textOf(g, 'fuelLevelPercent', 'fuelLevel')}%</p></div>
-                  <Badge>{textOf(g, 'status')}</Badge>
+              {problems.failed.has('generators') ? <NotLoaded /> : generators.length === 0 ? <EmptyState title="No generators registered" description="Add your community's DG sets below." /> : generators.map((g, idx) => (
+                <div key={String(g.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
+                  <div><p className="font-semibold">{textOf(g, 'name', 'code')}</p><p className="text-xs text-slate-500">Fuel: {percentFull(g, 'currentFuelLiters', 'fuelTankCapacityLiters') ?? 'not recorded'}</p></div>
+                  <Badge>{statusLabel(textOf(g, 'status'))}</Badge>
                 </div>
               ))}
+              <AddGeneratorForm disabled={busy || problems.failed.has('generators')} onAdd={(generator) => runAction('Generator added.', () => api.post('/v1/generator-maintenance/generators', generator))} />
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader><CardTitle>Water Tanks & Sump Monitoring</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {waterTanks.length === 0 ? <EmptyState title="No water tanks registered" description="Overhead and sump water tanks appear here." /> : waterTanks.map((w, idx) => (
-                <div key={String(w.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <div><p className="font-semibold">{textOf(w, 'name', 'tankName')}</p><p className="text-xs text-slate-500">Level: {textOf(w, 'levelPercent', 'currentLevel')}%</p></div>
-                  <Badge variant="info">{textOf(w, 'status', 'qualityStatus')}</Badge>
+              {problems.failed.has('water tanks') ? <NotLoaded /> : waterTanks.length === 0 ? <EmptyState title="No water tanks registered" description="Add your overhead tanks and sumps below." /> : waterTanks.map((w, idx) => (
+                <div key={String(w.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
+                  <div><p className="font-semibold">{textOf(w, 'name', 'tankName')}</p><p className="text-xs text-slate-500">Level: {percentFull(w, 'currentLevelLiters', 'capacityLiters') ?? 'not recorded'}</p></div>
+                  <Badge variant="info">Sensor {textOf(w, 'sensorStatus').toLowerCase()}</Badge>
                 </div>
               ))}
+              <AddWaterTankForm disabled={busy || problems.failed.has('water tanks')} onAdd={(tank) => runAction('Water tank added.', () => api.post('/v1/water-maintenance/tanks', tank))} />
             </CardContent>
           </Card>
         </div>

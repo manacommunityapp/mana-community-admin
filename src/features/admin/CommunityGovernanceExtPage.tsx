@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
+import { findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
 const ext = createPortalModulesApi(api);
 type GovTab = 'elections' | 'bylaws' | 'polls' | 'surveys';
@@ -18,6 +20,7 @@ export default function CommunityGovernanceExtPage() {
   const [tab, setTab] = useState<GovTab>('elections');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
   const [elections, setElections] = useState<PortalRecord[]>([]);
@@ -39,6 +42,12 @@ export default function CommunityGovernanceExtPage() {
         ext.listAllPollsAdmin(),
         ext.listSurveys(),
       ]);
+      setProblems(findLoadProblems([
+        'elections',
+        'bylaws',
+        'polls',
+        'surveys',
+      ], res));
       if (res[0].status === 'fulfilled') setElections(res[0].value);
       if (res[1].status === 'fulfilled') {
         setBylaws(res[1].value);
@@ -75,6 +84,7 @@ export default function CommunityGovernanceExtPage() {
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
 
       <div className="flex flex-wrap gap-2">
         {(
@@ -104,7 +114,7 @@ export default function CommunityGovernanceExtPage() {
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
-            {elections.length === 0 ? <EmptyState title="No elections created" description="Committee elections appear here." /> : elections.map((el, idx) => (
+            {problems.failed.has('elections') ? <NotLoaded /> : elections.length === 0 ? <EmptyState title="No elections created" description="Committee elections appear here." /> : elections.map((el, idx) => (
               <Card key={String(el.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
                 <div><p className="font-semibold">{textOf(el, 'title', 'name')}</p><p className="text-xs text-slate-500">Votes cast: {textOf(el, 'totalVotes')}</p></div>
                 <Badge>{textOf(el, 'status')}</Badge>
@@ -124,7 +134,7 @@ export default function CommunityGovernanceExtPage() {
               onChange={(e) => setBylawsText(e.target.value)}
               placeholder="Enter community bylaws and house rules..."
             />
-            <Button disabled={busy} onClick={() => void runAction('Bylaws updated.', () => ext.updateBylaws({ content: bylawsText }))}>Save Bylaws</Button>
+            <Button disabled={busy || problems.failed.has('bylaws')} onClick={() => void runAction('Bylaws updated.', () => ext.updateBylaws({ content: bylawsText }))}>Save Bylaws</Button>
           </CardContent>
         </Card>
       )}
@@ -135,13 +145,14 @@ export default function CommunityGovernanceExtPage() {
             <CardHeader><CardTitle>Publish Resident Poll</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap gap-3">
               <Input placeholder="Poll question" value={pollQuestion} onChange={(e) => setPollQuestion(e.target.value)} className="max-w-md" />
-              <Button disabled={busy || !pollQuestion.trim()} onClick={() => void runAction('Poll published.', async () => {
+              <Button disabled={busy || !pollQuestion.trim() || problems.failed.has('polls')} onClick={() => void runAction('Poll published.', async () => {
                 await ext.createPoll({ question: pollQuestion.trim(), options: ['Yes', 'No'] });
                 setPollQuestion('');
               })}>Create Yes/No Poll</Button>
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
+            {problems.failed.has('polls') ? <NotLoaded /> : polls.length === 0 ? <EmptyState title="No polls yet" description="Polls you publish appear here." /> : null}
             {polls.map((poll, idx) => (
               <Card key={String(poll.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
                 <div><p className="font-semibold">{textOf(poll, 'question', 'title')}</p><p className="text-xs text-slate-500">Status: {textOf(poll, 'status')}</p></div>
@@ -165,6 +176,7 @@ export default function CommunityGovernanceExtPage() {
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
+            {problems.failed.has('surveys') ? <NotLoaded /> : surveys.length === 0 ? <EmptyState title="No surveys yet" description="Surveys you publish appear here." /> : null}
             {surveys.map((s, idx) => (
               <Card key={String(s.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
                 <span>{textOf(s, 'title', 'name')}</span>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
+import { countOf, findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
 const ext = createPortalModulesApi(api);
 type ErpTab = 'cfbos' | 'cheques' | 'treasury' | 'tds';
@@ -18,6 +20,7 @@ export default function CommunityFinanceErpPage() {
   const [tab, setTab] = useState<ErpTab>('cfbos');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
   const [summary, setSummary] = useState<PortalRecord>({});
@@ -49,6 +52,17 @@ export default function CommunityFinanceErpPage() {
         ext.listTdsChallans(),
         ext.getTdsLiability(),
       ]);
+      setProblems(findLoadProblems([
+        'the finance summary',
+        'invoices',
+        'billing runs',
+        'expenses',
+        'cheques',
+        'unmatched bank transactions',
+        'funds',
+        'TDS challans',
+        'the TDS liability',
+      ], res));
       if (res[0].status === 'fulfilled') setSummary(res[0].value);
       if (res[1].status === 'fulfilled') setInvoices(res[1].value);
       if (res[2].status === 'fulfilled') setRuns(res[2].value);
@@ -87,12 +101,13 @@ export default function CommunityFinanceErpPage() {
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
 
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Billed Invoices" value={invoices.length} />
-        <StatCard label="Billing Runs" value={runs.length} />
-        <StatCard label="Unmatched Bank Txns" value={unmatched.length} />
-        <StatCard label="Pending TDS" value={`INR ${textOf(tdsLiability, 'totalPending', 'liabilityAmount')}`} helper={`Total Due: INR ${textOf(summary, 'totalReceivable', 'pendingDues')}`} />
+        <StatCard label="Billed Invoices" value={countOf(problems, invoices.length, 'invoices')} />
+        <StatCard label="Billing Runs" value={countOf(problems, runs.length, 'billing runs')} />
+        <StatCard label="Unmatched Bank Txns" value={countOf(problems, unmatched.length, 'unmatched bank transactions')} />
+        <StatCard label="Pending TDS" value={countOf(problems, `INR ${textOf(tdsLiability, 'totalPending', 'liabilityAmount')}`, 'the TDS liability')} helper={problems.failed.has('the finance summary') ? undefined : `Total Due: INR ${textOf(summary, 'totalReceivable', 'pendingDues')}`} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -115,11 +130,12 @@ export default function CommunityFinanceErpPage() {
           <Card>
             <CardHeader><CardTitle>Billing Runs & Invoices</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <Button disabled={busy} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: new Date().toISOString().slice(0, 7) }))}>
+              <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: new Date().toISOString().slice(0, 7) }))}>
                 Generate Current Month Billing Run
               </Button>
+              {problems.failed.has('billing runs') || problems.failed.has('invoices') ? <NotLoaded /> : null}
               {runs.slice(0, 5).map((r, idx) => (
-                <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
+                <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-sm">
                   <span>{textOf(r, 'billingPeriod', 'runName')}</span>
                   <Badge>{textOf(r, 'status')}</Badge>
                 </div>
@@ -139,13 +155,14 @@ export default function CommunityFinanceErpPage() {
               <div className="flex flex-wrap gap-2">
                 <Input placeholder="Expense description" value={expenseDesc} onChange={(e) => setExpenseDesc(e.target.value)} />
                 <Input type="number" placeholder="Amount INR" value={expenseAmt} onChange={(e) => setExpenseAmt(e.target.value)} />
-                <Button disabled={busy || !expenseDesc.trim()} onClick={() => void runAction('Expense recorded.', async () => {
+                <Button disabled={busy || !expenseDesc.trim() || problems.failed.has('expenses')} onClick={() => void runAction('Expense recorded.', async () => {
                   await ext.createCfbosExpense({ description: expenseDesc.trim(), amount: Number(expenseAmt) || 0 });
                   setExpenseDesc(''); setExpenseAmt('');
                 })}>Log Expense</Button>
               </div>
+              {problems.failed.has('expenses') ? <NotLoaded /> : null}
               {expenses.slice(0, 6).map((ex, idx) => (
-                <div key={String(ex.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
+                <div key={String(ex.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-sm">
                   <span>{textOf(ex, 'description', 'title')}</span>
                   <strong>INR {textOf(ex, 'amount')}</strong>
                 </div>
@@ -169,7 +186,7 @@ export default function CommunityFinanceErpPage() {
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
-            {cheques.length === 0 ? <EmptyState title="No cheques logged" description="PDC and maintenance cheques appear here." /> : cheques.map((c, idx) => (
+            {problems.failed.has('cheques') ? <NotLoaded /> : cheques.length === 0 ? <EmptyState title="No cheques logged" description="PDC and maintenance cheques appear here." /> : cheques.map((c, idx) => (
               <Card key={String(c.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
                 <div><p className="font-semibold">Cheque #{textOf(c, 'chequeNumber')}</p><p className="text-xs text-slate-500">INR {textOf(c, 'amount')} · {textOf(c, 'status')}</p></div>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Cheque marked cleared.', () => ext.clearCheque(String(c.id ?? idx)))}>Mark Cleared</Button>
@@ -184,8 +201,8 @@ export default function CommunityFinanceErpPage() {
           <Card>
             <CardHeader><CardTitle>Society Bank & Reserve Funds</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {funds.length === 0 ? <EmptyState title="No fund accounts" description="Reserve and sinking fund accounts appear here." /> : funds.map((f, idx) => (
-                <div key={String(f.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+              {problems.failed.has('funds') ? <NotLoaded /> : funds.length === 0 ? <EmptyState title="No fund accounts" description="Reserve and sinking fund accounts appear here." /> : funds.map((f, idx) => (
+                <div key={String(f.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
                   <span>{textOf(f, 'accountName', 'name')}</span>
                   <strong>INR {textOf(f, 'balance', 'currentBalance')}</strong>
                 </div>
@@ -196,8 +213,8 @@ export default function CommunityFinanceErpPage() {
           <Card>
             <CardHeader><CardTitle>Unmatched Bank Reconciliation Lines</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {unmatched.length === 0 ? <EmptyState title="Reconciliation clear" description="All bank statement entries match society receipts." /> : unmatched.map((u, idx) => (
-                <div key={String(u.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+              {problems.failed.has('unmatched bank transactions') ? <NotLoaded /> : unmatched.length === 0 ? <EmptyState title="Reconciliation clear" description="All bank statement entries match society receipts." /> : unmatched.map((u, idx) => (
+                <div key={String(u.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
                   <span>{textOf(u, 'narration', 'reference')}</span>
                   <Badge variant="warning">INR {textOf(u, 'amount')}</Badge>
                 </div>
@@ -211,8 +228,8 @@ export default function CommunityFinanceErpPage() {
         <Card>
           <CardHeader><CardTitle>TDS Deductibles & Challan Filings</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {challans.length === 0 ? <EmptyState title="No TDS challans yet" description="Statutory vendor TDS challan filings appear here." /> : challans.map((ch, idx) => (
-              <div key={String(ch.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+            {problems.failed.has('TDS challans') ? <NotLoaded /> : challans.length === 0 ? <EmptyState title="No TDS challans yet" description="Statutory vendor TDS challan filings appear here." /> : challans.map((ch, idx) => (
+              <div key={String(ch.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
                 <span>{textOf(ch, 'challanNumber', 'section')}</span>
                 <Badge>INR {textOf(ch, 'amount')}</Badge>
               </div>

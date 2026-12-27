@@ -6,6 +6,7 @@ import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
 import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { closedPageText } from './lib/moduleAccess';
 import MembersPage from './MembersPage';
 import AccessControlPage from './AccessControlPage';
 import EventsPage from './EventsPage';
@@ -74,7 +75,7 @@ function MembersRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={membersAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying member directory access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Member directory unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Member directory unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <MembersPage communityId={user.communityId!} />
     </PortalAccessProvider>
@@ -89,7 +90,7 @@ function EventsRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={eventsAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying event schedule access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Events unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Events unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <EventsPage canStream={canStream} />
     </PortalAccessProvider>
@@ -103,7 +104,7 @@ function FacilitiesRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={facilitiesAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying facilities access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facilities unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facilities unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <FacilitiesPage />
     </PortalAccessProvider>
@@ -116,7 +117,7 @@ function BookingApprovalsRouteGate({ user }: { user: StoredUser }) {
     subject={user}
     rule={bookingApprovalsRule}
     fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying booking access" /></div>}
-    denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facility bookings unavailable" description={decision.message} /></CardContent></Card>}
+    denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facility bookings unavailable" description={closedPageText(decision)} /></CardContent></Card>}
   >
     <BookingApprovalsPage canApprove={user.permissions?.includes('Approve Bookings') ?? false} />
   </PortalAccessProvider>;
@@ -129,7 +130,7 @@ function ComplaintsRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={complaintsAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying complaints access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Complaints unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Complaints unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <ComplaintsPage />
     </PortalAccessProvider>
@@ -143,7 +144,7 @@ function FinanceRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={financeAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying finance access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Finance unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Finance unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <FinancePage />
     </PortalAccessProvider>
@@ -157,7 +158,7 @@ function ReportsRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={reportsAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying reports access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Reports unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Reports unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <ReportsPage />
     </PortalAccessProvider>
@@ -171,7 +172,7 @@ function ProcurementRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={membersAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying procurement hub access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Procurement Hub unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Procurement Hub unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <ProcurementPage />
     </PortalAccessProvider>
@@ -185,7 +186,7 @@ function CrmRouteGate({ user, children }: { user: StoredUser; children: React.Re
       subject={user}
       rule={membersAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying CPOS CRM access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="CPOS CRM unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="CPOS CRM unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       {children}
     </PortalAccessProvider>
@@ -199,7 +200,7 @@ function AcademyRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={academyAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying Community Academy governance access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Community Academy unavailable" description={decision.message} /></CardContent></Card>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Community Academy unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <AcademyGovernancePage />
     </PortalAccessProvider>
@@ -223,36 +224,37 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
           : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+  const subject: AccessSubject = user;
+  const canOpen = (rule: PortalAccessRule) => evaluatePortalAccess('community-admin', subject, rule).allowed;
   const navGroups = [
     { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
-    { id: 'community-admin', title: 'Community administration', items: [
+    { id: 'community-admin', title: 'Community administration', items: ([
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
-      { id: 'members', label: 'Members', href: '/members' },
+      { id: 'members', label: 'Members', href: '/members', rule: membersAccessRule },
       ...(managesRoles(user) ? [{ id: 'access-control', label: 'Roles & permissions', href: '/access-control' }] : []),
       { id: 'access-moderation', label: 'Approvals, Roles & Bulk', href: '/access-moderation' },
       { id: 'notices', label: 'Announcements', href: '/notices' },
       { id: 'governance', label: 'Governance & Voting', href: '/governance' },
       { id: 'governance-ext', label: 'Elections, Bylaws & Polls', href: '/governance-ext' },
       { id: 'kyc', label: 'KYC Review', href: '/kyc' },
-      { id: 'finance', label: 'Finance', href: '/finance' },
+      { id: 'finance', label: 'Finance', href: '/finance', rule: financeAccessRule },
       { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp' },
       { id: 'maintenance', label: 'Assets, DG, Water & AMC', href: '/maintenance' },
-      { id: 'events', label: 'Events', href: '/events' },
+      { id: 'events', label: 'Events', href: '/events', rule: eventsAccessRule },
       { id: 'event-admin', label: 'Event Venues & Tasks', href: '/event-admin' },
-      { id: 'facilities', label: 'Facilities', href: '/facilities' },
-      { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings' },
-      { id: 'complaints', label: 'Complaints', href: '/complaints' },
-      { id: 'reports', label: 'Reports', href: '/reports' },
+      { id: 'facilities', label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
+      { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
+      { id: 'complaints', label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
+      { id: 'reports', label: 'Reports', href: '/reports', rule: reportsAccessRule },
       { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
-      { id: 'procurement', label: 'Procurement Hub', href: '/procurement' },
-      { id: 'academy', label: 'Community Academy', href: '/academy' },
-      { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm' },
-      { id: 'cpos-properties', label: 'CPOS Properties & Leases', href: '/cpos/properties' },
-      { id: 'enterprise-ops', label: 'IoT, AdTech & Accounting', href: '/enterprise-ops' },
+      { id: 'procurement', label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
+      { id: 'academy', label: 'Community Academy', href: '/academy', rule: academyAccessRule },
+      { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
+      { id: 'cpos-properties', label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
+      { id: 'enterprise-ops', label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
       { id: 'wellness-basket', label: 'Wellness Basket', href: '/wellness-basket' },
-    ] },
+    ] as { id: string; label: string; href: string; rule?: PortalAccessRule }[]).filter((item) => !item.rule || canOpen(item.rule)) },
   ];
-  const subject: AccessSubject = user;
   const shortcuts = [
     { label: 'Analytics', href: '/analytics', rule: communityAdminRule },
     { label: 'Members', href: '/members', rule: membersAccessRule },
@@ -272,7 +274,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
     { label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
     { label: 'Wellness Basket', href: '/wellness-basket', rule: communityAdminRule },
-  ].filter((item) => evaluatePortalAccess('community-admin', subject, item.rule).allowed);
+  ].filter((item) => canOpen(item.rule));
 
   return (
     <PortalAccessProvider
@@ -303,7 +305,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       >
         <Routes>
           <Route path="/" element={(
-            <>
+            <div className="space-y-6">
               <PageHeader title="Community administration" description="Your administrator workspace is scoped to the selected community." />
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Workspace" value="Community Admin" />
@@ -311,12 +313,12 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
                 <StatCard label="Account" value={user.status || 'Active'} />
                 <StatCard label="Access" value="Verified" />
               </div>
-              <Card className="mt-6"><CardContent className="space-y-2 p-6">
+              <Card><CardContent className="space-y-2 p-6">
                 <h2 className="font-semibold">Community workflows</h2>
                 <p className="text-sm text-slate-600">Open the directories and work queues available to your account in this community. Finance and reports require their own module and account permissions.</p>
                 {shortcuts.length ? <nav aria-label="Community administration shortcuts" className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3">{shortcuts.map((item) => <a key={item.href} href={item.href} className="rounded-lg border border-slate-200 p-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50">{item.label}</a>)}</nav> : <p className="pt-3 text-sm text-slate-600">No workflows are currently available. Ask your community administrator to review your permissions and enabled modules.</p>}
               </CardContent></Card>
-            </>
+            </div>
           )} />
           <Route path="/members" element={<MembersRouteGate user={user} />} />
           {managesRoles(user) ? <Route path="/access-control" element={<AccessControlPage />} /> : null}
@@ -351,8 +353,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/cpos/crm/integrations" element={<CrmRouteGate user={user}><CrmIntegrationsPage /></CrmRouteGate>} />
           <Route path="/cpos/crm/real-estate" element={<CrmRouteGate user={user}><CrmRealEstatePage /></CrmRouteGate>} />
           <Route path="/cpos/crm/workflows" element={<CrmRouteGate user={user}><CrmWorkflowsPage /></CrmRouteGate>} />
-          <Route path="/cpos/properties" element={<CrmRouteGate user={user}><CposPropertiesPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
-          <Route path="/cpos/leases" element={<CrmRouteGate user={user}><CposPropertiesPage communityId={user.communityId ?? 1} /></CrmRouteGate>} />
+          <Route path="/cpos/properties" element={<CrmRouteGate user={user}><CposPropertiesPage /></CrmRouteGate>} />
+          <Route path="/cpos/leases" element={<CrmRouteGate user={user}><CposPropertiesPage /></CrmRouteGate>} />
           <Route path="/enterprise-ops" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
           <Route path="/iot-ops" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
           <Route path="/adtech" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
