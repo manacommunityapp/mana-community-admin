@@ -4,7 +4,7 @@ import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubje
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import MembersPage from './MembersPage';
 import AccessControlPage from './AccessControlPage';
@@ -283,12 +283,23 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
-        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
         portalName="Community Admin"
+        sidebarVariant="brand"
         activeItemId={activeItemId}
         navGroups={navGroups}
         onNavigate={(item) => { if (item.href) navigate(item.href); }}
-        headerActions={<div className="flex items-center gap-3"><Badge variant="success">{user.communityName || 'Community #' + user.communityId}</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
+        headerActions={<Badge variant="success">{user.communityName || 'Community #' + user.communityId}</Badge>}
+        userMenu={
+          <UserProfileMenu
+            name={user.fullName || user.email || String(user.userId)}
+            email={user.email}
+            roleLabel={user.role || 'Community Admin'}
+            contextLabel={user.communityName || 'Community #' + user.communityId}
+            onLogout={onLogout}
+            busy={busy}
+          />
+        }
       >
         <Routes>
           <Route path="/" element={(
