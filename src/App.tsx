@@ -3,8 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import MembersPage from './MembersPage';
 import AccessControlPage from './AccessControlPage';
@@ -44,6 +44,7 @@ import CommunityEventAdminPage from './features/admin/CommunityEventAdminPage';
 import './index.css';
 
 const auth = createAuthApi(api);
+const myAccess = createMyAccessApi(api);
 const communityAdminRule = { ...getPortalAccessRule('community-admin'), requireCommunity: true, allowSuperAdmin: false };
 const membersAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ADMIN_HUB'] };
 const academyAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ACADEMY', 'ADMIN_HUB'] };
@@ -279,7 +280,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       subject={subject}
       rule={communityAdminRule}
       fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying community administrator access" /></main>}
-      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} /><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
+      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
         brand={<span className="font-bold text-emerald-700">Mana</span>}
