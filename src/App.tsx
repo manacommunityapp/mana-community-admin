@@ -42,6 +42,7 @@ import CommunityMaintenancePage from './features/admin/CommunityMaintenancePage'
 import CommunityGovernanceExtPage from './features/admin/CommunityGovernanceExtPage';
 import CommunityAccessModerationPage from './features/admin/CommunityAccessModerationPage';
 import CommunityEventAdminPage from './features/admin/CommunityEventAdminPage';
+import CommunityAdminOpsExtPage, { type AdminOpsExtTab } from './features/admin/CommunityAdminOpsExtPage';
 import './index.css';
 
 const auth = createAuthApi(api);
@@ -223,7 +224,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/event-budgets' ? 'event-budgets' : location.pathname === '/tournament-budgets' ? 'tournament-budgets' : location.pathname === '/brs' ? 'brs' : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/email-gallery' ? 'email-gallery' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const subject: AccessSubject = user;
   const canOpen = (rule: PortalAccessRule) => evaluatePortalAccess('community-admin', subject, rule).allowed;
   const navGroups = [
@@ -239,9 +240,14 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'kyc', label: 'KYC Review', href: '/kyc' },
       { id: 'finance', label: 'Finance', href: '/finance', rule: financeAccessRule },
       { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp' },
+      { id: 'brs', label: 'Bank Recon (BRS)', href: '/brs', rule: financeAccessRule },
       { id: 'maintenance', label: 'Assets, DG, Water & AMC', href: '/maintenance' },
+      { id: 'inventory', label: 'Inventory', href: '/inventory', rule: membersAccessRule },
       { id: 'events', label: 'Events', href: '/events', rule: eventsAccessRule },
       { id: 'event-admin', label: 'Event Venues & Tasks', href: '/event-admin' },
+      { id: 'event-budgets', label: 'Event Budgets', href: '/event-budgets', rule: eventsAccessRule },
+      { id: 'tournament-budgets', label: 'Tournament Budgets', href: '/tournament-budgets', rule: eventsAccessRule },
+      { id: 'email-gallery', label: 'Email Templates', href: '/email-gallery', rule: membersAccessRule },
       { id: 'facilities', label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
       { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
       { id: 'complaints', label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
@@ -328,6 +334,11 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/kyc" element={<KycReviewPage />} />
           <Route path="/events" element={<EventsRouteGate user={user} />} />
           <Route path="/event-admin" element={<CommunityEventAdminPage />} />
+          <Route path="/event-budgets" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'event-budgets' as AdminOpsExtTab} />} />
+          <Route path="/tournament-budgets" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'tournament-budgets' as AdminOpsExtTab} />} />
+          <Route path="/brs" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'brs' as AdminOpsExtTab} />} />
+          <Route path="/inventory" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'inventory' as AdminOpsExtTab} />} />
+          <Route path="/email-gallery" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'email-gallery' as AdminOpsExtTab} />} />
           <Route path="/facilities" element={<FacilitiesRouteGate user={user} />} />
           <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
