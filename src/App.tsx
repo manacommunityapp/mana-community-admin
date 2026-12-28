@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
 import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
-import { api } from './lib/api';
+import { api, onUnauthorized } from './lib/api';
 import { closedPageText } from './lib/moduleAccess';
 import MembersPage from './MembersPage';
 import AccessControlPage from './AccessControlPage';
@@ -384,11 +384,26 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
 
 export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
+  const [sessionNotice, setSessionNotice] = useState('');
+  const sessionStatusRef = useRef<Session['status']>('loading');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [selectedCommunity, setSelectedCommunity] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    sessionStatusRef.current = session.status;
+  }, [session.status]);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      if (sessionStatusRef.current !== 'ready' && sessionStatusRef.current !== 'community-choice' && sessionStatusRef.current !== 'unassigned') return;
+      sessionStatusRef.current = 'signed-out';
+      setSessionNotice('Your session expired. Please sign in again.');
+      setSession({ status: 'signed-out' });
+    });
+  }, []);
 
   async function establishSession(user: StoredUser) {
     if (user.communityId !== undefined && user.communityId !== null) {
@@ -452,6 +467,7 @@ export default function App() {
   async function handleLogout() {
     setBusy(true);
     try { await auth.logout(); } catch { /* clear the local view even if the server session has expired */ }
+    setSessionNotice('');
     setSession({ status: 'signed-out' });
     setBusy(false);
   }
@@ -466,7 +482,9 @@ export default function App() {
         title="Sign in to Mana"
         description="Use your Mana account to open the community administrator workspace."
         auth={auth}
+        notice={sessionNotice || undefined}
         onAuthenticated={async () => {
+          setSessionNotice('');
           await establishSession(await auth.getMe());
         }}
       />
