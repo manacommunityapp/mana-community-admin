@@ -4,7 +4,7 @@ import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubje
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
+import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import MembersPage from './MembersPage';
 import AccessControlPage from './AccessControlPage';
@@ -447,15 +447,18 @@ export default function App() {
 
   if (session.status === 'error') return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not verify your session" description={session.message} /><Button onClick={() => window.location.reload()}>Try again</Button></CardContent></Card></main>;
 
-  if (session.status === 'signed-out') return <main className="mx-auto grid min-h-screen max-w-md place-items-center p-6"><Card className="w-full"><CardContent className="space-y-5 p-6">
-    <PageHeader title="Sign in to Mana" description="Use your Mana account to open the community administrator workspace." />
-    <form className="space-y-4" onSubmit={handleLogin}>
-      <label className="block space-y-1.5 text-sm font-medium">Email or mobile number<Input autoComplete="username" required value={identifier} onChange={(event) => setIdentifier(event.target.value)} /></label>
-      <label className="block space-y-1.5 text-sm font-medium">Password<Input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
-      <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
-    </form>
-  </CardContent></Card></main>;
+  if (session.status === 'signed-out') {
+    return (
+      <AuthPanel
+        title="Sign in to Mana"
+        description="Use your Mana account to open the community administrator workspace."
+        auth={auth}
+        onAuthenticated={async () => {
+          await establishSession(await auth.getMe());
+        }}
+      />
+    );
+  }
 
   if (session.status === 'community-choice') return <main className="mx-auto grid min-h-screen max-w-md place-items-center p-6"><Card className="w-full"><CardContent className="space-y-5 p-6">
     <PageHeader title="Choose a community" description="Your account has access to more than one community workspace." />
