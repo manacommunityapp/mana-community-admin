@@ -178,10 +178,10 @@ document.getElementById('mana-crm-form').addEventListener('submit', async (e) =>
             <StatCard label="Total Portal Leads" value={config.totalInboundLeads} />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardContent className="space-y-4 p-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-semibold text-slate-900">Inbound Webhook & Round-Robin Pool</h2>
                   <Badge variant="info">POST /api/v1/cpos/crm/leads/inbound</Badge>
                 </div>
@@ -238,7 +238,7 @@ document.getElementById('mana-crm-form').addEventListener('submit', async (e) =>
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardContent className="space-y-3 p-4">
                 <h2 className="font-semibold text-slate-900">Auto-WhatsApp on Inbound Lead</h2>

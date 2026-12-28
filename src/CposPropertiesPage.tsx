@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   createAutomationApi,
-  createEcosystemApi,
   type AutomationLeaseEscalationResult,
   type AutomationTenantKycResult,
   type AutomationTrustCheckDecision,
 } from '@manacommunityapp/api-sdk';
-import type { CposLeaseSummary, CposOccupancySummary, CposPropertySummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { LoadProblemsBanner, NotLoaded } from './lib/LoadProblemsBanner';
+import { countOf, findLoadProblems, NO_PROBLEMS } from './lib/loadProblems';
+import { createPropertiesApi, type Lease, type OccupancyTotals, type PropertyUnit } from './lib/properties';
+import { statusLabel } from './lib/statusLabel';
 
-const eco = createEcosystemApi(api);
+const propertiesApi = createPropertiesApi(api);
+const EMPTY_UNIT = { projectName: '', tower: '', floorNumber: '', unitNumber: '', configuration: '', carpetAreaSqft: '', basePriceLakhs: '' };
 const automationApi = createAutomationApi();
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : 'Please try again.');
 
-export default function CposPropertiesPage({ communityId = 1 }: { communityId?: number }) {
-  const [properties, setProperties] = useState<CposPropertySummary[]>([]);
-  const [leases, setLeases] = useState<CposLeaseSummary[]>([]);
-  const [occupancy, setOccupancy] = useState<CposOccupancySummary | null>(null);
-  const [code, setCode] = useState('');
-  const [title, setTitle] = useState('');
-  const [price, setPrice] = useState('');
+export default function CposPropertiesPage() {
+  const [units, setUnits] = useState<PropertyUnit[]>([]);
+  const [unitTotal, setUnitTotal] = useState(0);
+  const [leases, setLeases] = useState<Lease[]>([]);
+  const [occupancy, setOccupancy] = useState<OccupancyTotals | null>(null);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
+  const [draft, setDraft] = useState(EMPTY_UNIT);
   const [tenantName, setTenantName] = useState('');
   const [tenantGstin, setTenantGstin] = useState('');
   const [baseRent, setBaseRent] = useState('100000');
@@ -38,18 +41,20 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [propsList, occ, leaseList] = await Promise.all([
-        eco.getCposProperties(communityId).catch(() => []),
-        eco.getCposOccupancy(communityId).catch(() => null),
-        eco.getCposLeases().catch(() => []),
+      const results = await Promise.allSettled([
+        propertiesApi.listUnits(),
+        propertiesApi.occupancy(),
+        propertiesApi.listLeases(),
       ]);
-      setProperties(Array.isArray(propsList) ? propsList : []);
-      setOccupancy(occ);
-      setLeases(Array.isArray(leaseList) ? leaseList : []);
+      setProblems(findLoadProblems(['units', 'occupancy', 'leases'], results));
+      const [unitPage, totals, leaseList] = results;
+      if (unitPage.status === 'fulfilled') { setUnits(unitPage.value.units); setUnitTotal(unitPage.value.total); }
+      if (totals.status === 'fulfilled') setOccupancy(totals.value);
+      if (leaseList.status === 'fulfilled') setLeases(leaseList.value);
     } finally {
       setLoading(false);
     }
-  }, [communityId]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -91,24 +96,24 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
 
   async function addProperty(event: FormEvent) {
     event.preventDefault();
-    if (!code.trim() || !title.trim()) return;
     setBusy(true);
     setNotice('');
     setError('');
     try {
-      await eco.createCposProperty({
-        propertyCode: code.trim(),
-        title: title.trim(),
-        price: price ? Number(price) : undefined,
-        communityId,
+      await propertiesApi.createUnit({
+        projectName: draft.projectName.trim(),
+        tower: draft.tower.trim(),
+        floorNumber: Number(draft.floorNumber),
+        unitNumber: draft.unitNumber.trim(),
+        configuration: draft.configuration.trim(),
+        carpetAreaSqft: Number(draft.carpetAreaSqft),
+        basePriceLakhs: Number(draft.basePriceLakhs),
       });
-      setCode('');
-      setTitle('');
-      setPrice('');
-      setNotice('CPOS property unit registered.');
+      setDraft(EMPTY_UNIT);
+      setNotice('Unit registered.');
       await load();
     } catch (cause) {
-      setError(`Could not register the property. ${errorText(cause)}`);
+      setError(`Could not register the unit. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -123,40 +128,48 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
       />
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void load()} />}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Total Units" value={String(occupancy?.totalUnits ?? 'Unavailable')} />
-        <StatCard label="Occupied" value={String(occupancy?.occupiedUnits ?? 'Unavailable')} />
-        <StatCard label="Vacant" value={String(occupancy?.vacantUnits ?? 'Unavailable')} />
+        <StatCard label="Total Units" value={countOf(problems, occupancy?.total ?? '–', 'occupancy')} />
+        <StatCard label="Occupied" value={countOf(problems, occupancy?.occupied ?? '–', 'occupancy')} />
+        <StatCard label="Vacant" value={countOf(problems, occupancy?.vacant ?? '–', 'occupancy')} />
       </div>
 
       <Card><CardContent className="space-y-3 p-5">
         <h2 className="font-semibold">Register property unit</h2>
         <form className="grid gap-3 sm:grid-cols-4" onSubmit={addProperty}>
-          <Input required placeholder="Property code (e.g. TW-A-402)" value={code} onChange={(e) => setCode(e.target.value)} />
-          <Input required placeholder="Unit title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Input type="number" placeholder="Price ₹" value={price} onChange={(e) => setPrice(e.target.value)} />
-          <Button type="submit" size="sm" disabled={busy}>Add property</Button>
+          <Input required aria-label="Unit number" placeholder="Unit number (e.g. A-402)" value={draft.unitNumber} onChange={(e) => setDraft({ ...draft, unitNumber: e.target.value })} />
+          <Input required aria-label="Tower" placeholder="Tower (e.g. A)" value={draft.tower} onChange={(e) => setDraft({ ...draft, tower: e.target.value })} />
+          <Input required aria-label="Floor" type="number" placeholder="Floor" value={draft.floorNumber} onChange={(e) => setDraft({ ...draft, floorNumber: e.target.value })} />
+          <Input required aria-label="Project" placeholder="Project or phase" value={draft.projectName} onChange={(e) => setDraft({ ...draft, projectName: e.target.value })} />
+          <Input required aria-label="Configuration" placeholder="Configuration (e.g. 3BHK)" value={draft.configuration} onChange={(e) => setDraft({ ...draft, configuration: e.target.value })} />
+          <Input required aria-label="Carpet area in square feet" type="number" min="1" placeholder="Carpet area (sq ft)" value={draft.carpetAreaSqft} onChange={(e) => setDraft({ ...draft, carpetAreaSqft: e.target.value })} />
+          <Input required aria-label="Price in lakhs" type="number" min="0" step="0.01" placeholder="Price (₹ lakhs)" value={draft.basePriceLakhs} onChange={(e) => setDraft({ ...draft, basePriceLakhs: e.target.value })} />
+          <Button type="submit" size="sm" disabled={busy}>Add unit</Button>
         </form>
       </CardContent></Card>
 
       {loading ? <Spinner label="Loading CPOS properties" /> : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card><CardContent className="space-y-2 p-5">
-            <h2 className="font-semibold">Property Inventory ({properties.length})</h2>
-            {properties.length === 0 ? <EmptyState title="No properties" description="Register a unit above." /> : properties.map((p) => (
-              <div key={p.id} className="flex items-center justify-between rounded border p-3 text-sm">
-                <span><strong>{p.propertyCode}</strong> · {p.title}</span>
-                <Badge>{p.occupancyStatus || 'AVAILABLE'}</Badge>
+            <h2 className="font-semibold">Property Inventory{problems.failed.has('units') ? '' : ` (${unitTotal})`}</h2>
+            {unitTotal > units.length && units.length ? <p className="text-xs text-slate-500">Showing the first {units.length}.</p> : null}
+            <div className="max-h-[32rem] space-y-2 overflow-y-auto">
+            {problems.failed.has('units') ? <NotLoaded /> : units.length === 0 ? <EmptyState title="No units" description="Register a unit above." /> : units.map((p) => (
+              <div key={p.id} className="flex items-center justify-between rounded border border-slate-200 p-3 text-sm">
+                <span><strong>{p.unitNumber}</strong> · {/^tower/i.test(p.tower) ? p.tower : `Tower ${p.tower}`}</span>
+                <Badge>{statusLabel(p.status)}</Badge>
               </div>
             ))}
+            </div>
           </CardContent></Card>
           <Card><CardContent className="space-y-2 p-5">
-            <h2 className="font-semibold">Active Leases ({leases.length})</h2>
-            {leases.length === 0 ? <p className="text-sm text-slate-500">No active lease agreements.</p> : leases.map((l) => (
-              <div key={l.id} className="flex items-center justify-between rounded border p-3 text-sm">
+            <h2 className="font-semibold">Active Leases{problems.failed.has('leases') ? '' : ` (${leases.length})`}</h2>
+            {problems.failed.has('leases') ? <NotLoaded /> : leases.length === 0 ? <p className="text-sm text-slate-500">No active lease agreements.</p> : leases.map((l) => (
+              <div key={l.id} className="flex items-center justify-between rounded border border-slate-200 p-3 text-sm">
                 <span><strong>{l.tenantName}</strong> {l.unitNumber ? `· ${l.unitNumber}` : ''}</span>
-                <Badge variant="success">{l.status || 'ACTIVE'}</Badge>
+                <Badge variant={l.daysToExpiry != null && l.daysToExpiry <= 30 ? 'warning' : 'success'}>{l.endDate ? `Ends ${l.endDate}` : 'Active'}</Badge>
               </div>
             ))}
           </CardContent></Card>
@@ -179,11 +192,11 @@ export default function CposPropertiesPage({ communityId = 1 }: { communityId?: 
         </div>
         {kycResult && rentResult ? (
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-lg border p-3 text-sm space-y-1">
+            <div className="rounded-lg border border-slate-200 p-3 text-sm space-y-1">
               <div className="flex items-center justify-between font-semibold"><span>KYC Verdict</span><Badge variant={!aiFallback && kycResult.kycVerdict === 'CLEARED' ? 'success' : 'warning'}>{aiFallback ? 'NOT SCREENED' : kycResult.kycVerdict}</Badge></div>
               <p className="text-slate-600">{kycResult.summary}</p>
             </div>
-            <div className="rounded-lg border p-3 text-sm space-y-1">
+            <div className="rounded-lg border border-slate-200 p-3 text-sm space-y-1">
               <div className="flex items-center justify-between font-semibold"><span>Net Payable (incl. GST − TDS)</span><Badge variant="info">₹{rentResult.netPayableByTenant.toLocaleString()}</Badge></div>
               <p className="text-slate-600">Escalated: ₹{rentResult.escalatedMonthlyRent.toLocaleString()} · GST: ₹{rentResult.gstAmount.toLocaleString()} · TDS: ₹{rentResult.tdsDeduction.toLocaleString()}</p>
             </div>

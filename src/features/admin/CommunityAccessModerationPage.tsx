@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
+import { findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
 const ext = createPortalModulesApi(api);
 type AccessTab = 'join-requests' | 'moderation' | 'roles-settings' | 'bulk-import';
@@ -18,6 +20,7 @@ export default function CommunityAccessModerationPage() {
   const [tab, setTab] = useState<AccessTab>('join-requests');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
   const [joinRequests, setJoinRequests] = useState<PortalRecord[]>([]);
@@ -36,6 +39,12 @@ export default function CommunityAccessModerationPage() {
         ext.listRolePresets(),
         ext.getCommunitySettings(),
       ]);
+      setProblems(findLoadProblems([
+        'join requests',
+        'moderation reports',
+        'role presets',
+        'community settings',
+      ], res));
       if (res[0].status === 'fulfilled') setJoinRequests(res[0].value);
       if (res[1].status === 'fulfilled') setReports(res[1].value);
       if (res[2].status === 'fulfilled') setRolePresets(res[2].value);
@@ -72,6 +81,7 @@ export default function CommunityAccessModerationPage() {
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
 
       <div className="flex flex-wrap gap-2">
         {(
@@ -90,7 +100,7 @@ export default function CommunityAccessModerationPage() {
 
       {!loading && tab === 'join-requests' && (
         <div className="grid gap-3 md:grid-cols-2">
-          {joinRequests.length === 0 ? <EmptyState title="No pending join requests" description="Resident flat verification requests appear here." /> : joinRequests.map((req, idx) => {
+          {problems.failed.has('join requests') ? <NotLoaded /> : joinRequests.length === 0 ? <EmptyState title="No pending join requests" description="Resident flat verification requests appear here." /> : joinRequests.map((req, idx) => {
             const id = String(req.id ?? idx);
             return (
               <Card key={id}><CardContent className="flex items-center justify-between p-4 text-sm">
@@ -107,7 +117,7 @@ export default function CommunityAccessModerationPage() {
 
       {!loading && tab === 'moderation' && (
         <div className="grid gap-3 md:grid-cols-2">
-          {reports.length === 0 ? <EmptyState title="No moderation reports" description="Flagged posts and member complaints appear here." /> : reports.map((r, idx) => {
+          {problems.failed.has('moderation reports') ? <NotLoaded /> : reports.length === 0 ? <EmptyState title="No moderation reports" description="Flagged posts and member complaints appear here." /> : reports.map((r, idx) => {
             const id = String(r.id ?? idx);
             return (
               <Card key={id}><CardContent className="flex items-center justify-between p-4 text-sm">
@@ -124,10 +134,10 @@ export default function CommunityAccessModerationPage() {
           <Card>
             <CardHeader><CardTitle>RBAC Role Presets</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {rolePresets.length === 0 ? <EmptyState title="No role presets" description="Standard RWA & Guard role templates appear here." /> : rolePresets.map((rp, idx) => {
+              {problems.failed.has('role presets') ? <NotLoaded /> : rolePresets.length === 0 ? <EmptyState title="No role presets" description="Standard RWA & Guard role templates appear here." /> : rolePresets.map((rp, idx) => {
                 const name = textOf(rp, 'name', 'presetName');
                 return (
-                  <div key={String(rp.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                  <div key={String(rp.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-sm">
                     <span>{name}</span>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(`Installed preset ${name}.`, () => ext.installRolePreset(name))}>Install</Button>
                   </div>
@@ -141,7 +151,7 @@ export default function CommunityAccessModerationPage() {
             <CardContent className="space-y-3 text-sm">
               <p className="text-xs text-slate-500">Community Name: <strong>{textOf(settings, 'communityName', 'name')}</strong></p>
               <Input value={visitorApprovalMode} onChange={(e) => setVisitorApprovalMode(e.target.value)} placeholder="Visitor Approval Mode" />
-              <Button disabled={busy} onClick={() => void runAction('Community settings saved.', () => ext.updateCommunitySettings({ ...settings, visitorApprovalMode }))}>Save Settings</Button>
+              <Button disabled={busy || problems.failed.has('community settings')} onClick={() => void runAction('Community settings saved.', () => ext.updateCommunitySettings({ ...settings, visitorApprovalMode }))}>Save Settings</Button>
             </CardContent>
           </Card>
         </div>

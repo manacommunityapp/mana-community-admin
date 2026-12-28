@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
+import { countOf, findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
 const ext = createPortalModulesApi(api);
 type EvAdminTab = 'venues' | 'tasks' | 'volunteers';
@@ -18,6 +20,7 @@ export default function CommunityEventAdminPage() {
   const [tab, setTab] = useState<EvAdminTab>('venues');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
   const [venues, setVenues] = useState<PortalRecord[]>([]);
@@ -37,6 +40,11 @@ export default function CommunityEventAdminPage() {
         ext.listEventTasks(),
         ext.listEventVolunteers(),
       ]);
+      setProblems(findLoadProblems([
+        'event venues',
+        'event tasks',
+        'volunteers',
+      ], res));
       if (res[0].status === 'fulfilled') setVenues(res[0].value);
       if (res[1].status === 'fulfilled') setTasks(res[1].value);
       if (res[2].status === 'fulfilled') setVolunteers(res[2].value);
@@ -69,11 +77,12 @@ export default function CommunityEventAdminPage() {
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
 
       <div className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Venues" value={venues.length} />
-        <StatCard label="Checklist Tasks" value={tasks.length} />
-        <StatCard label="Volunteers" value={volunteers.length} />
+        <StatCard label="Venues" value={countOf(problems, venues.length, 'event venues')} />
+        <StatCard label="Checklist Tasks" value={countOf(problems, tasks.length, 'event tasks')} />
+        <StatCard label="Volunteers" value={countOf(problems, volunteers.length, 'volunteers')} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -98,7 +107,7 @@ export default function CommunityEventAdminPage() {
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
-            {venues.length === 0 ? <EmptyState title="No event venues configured" description="Clubhouse halls, lawns, and auditoriums appear here." /> : venues.map((v, idx) => (
+            {problems.failed.has('event venues') ? <NotLoaded /> : venues.length === 0 ? <EmptyState title="No event venues configured" description="Clubhouse halls, lawns, and auditoriums appear here." /> : venues.map((v, idx) => (
               <Card key={String(v.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
                 <div><p className="font-semibold">{textOf(v, 'name')}</p><p className="text-xs text-slate-500">Capacity: {textOf(v, 'capacity')}</p></div>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Venue deleted.', () => ext.deleteEventVenue(String(v.id ?? idx)))}>Delete</Button>
