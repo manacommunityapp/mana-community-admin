@@ -17,7 +17,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function CommunityFinanceErpPage() {
+export default function CommunityFinanceErpPage({ canManageBillingRuns = false }: { canManageBillingRuns?: boolean }) {
   const [tab, setTab] = useState<ErpTab>('cfbos');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,7 @@ export default function CommunityFinanceErpPage() {
       const res = await Promise.allSettled([
         ext.getCfbosDashboardSummary(),
         ext.listCfbosInvoices(),
-        ext.listCfbosBillingRuns(),
+        canManageBillingRuns ? ext.listCfbosBillingRuns() : Promise.resolve([]),
         ext.listCfbosExpenses(),
         ext.listCheques(),
         ext.listUnmatchedTreasuryItems(),
@@ -76,7 +76,7 @@ export default function CommunityFinanceErpPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageBillingRuns]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
 
@@ -106,7 +106,7 @@ export default function CommunityFinanceErpPage() {
 
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard label="Billed Invoices" value={countOf(problems, invoices.length, 'invoices')} />
-        <StatCard label="Billing Runs" value={countOf(problems, runs.length, 'billing runs')} />
+        <StatCard label="Billing Runs" value={canManageBillingRuns ? countOf(problems, runs.length, 'billing runs') : 'Platform-managed'} />
         <StatCard label="Unmatched Bank Txns" value={countOf(problems, unmatched.length, 'unmatched bank transactions')} />
         <StatCard label="Pending TDS" value={countOf(problems, `INR ${textOf(tdsLiability, 'totalPending', 'liabilityAmount')}`, 'the TDS liability')} helper={problems.failed.has('the finance summary') ? undefined : `Total Due: INR ${textOf(summary, 'totalReceivable', 'pendingDues')}`} />
       </div>
@@ -129,12 +129,16 @@ export default function CommunityFinanceErpPage() {
       {!loading && tab === 'cfbos' && (
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Billing Runs & Invoices</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Billing Runs &amp; Invoices</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: localMonth() }))}>
-                Generate Current Month Billing Run
-              </Button>
-              {problems.failed.has('billing runs') || problems.failed.has('invoices') ? <NotLoaded /> : null}
+              {canManageBillingRuns ? (
+                <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: localMonth() }))}>
+                  Generate Current Month Billing Run
+                </Button>
+              ) : (
+                <p className="text-xs text-slate-500">Global billing runs are executed at platform level; society invoices appear below.</p>
+              )}
+              {(canManageBillingRuns && problems.failed.has('billing runs')) || problems.failed.has('invoices') ? <NotLoaded /> : null}
               {runs.slice(0, 5).map((r, idx) => (
                 <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-sm">
                   <span>{textOf(r, 'billingPeriod', 'runName')}</span>

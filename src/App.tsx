@@ -378,7 +378,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
             ? <ParkingSlotsPage communityId={user.communityId!} />
             : <Card><CardContent className="p-6"><PageHeader title="Parking slots unavailable" description="Your account does not have permission to manage parking. Ask an administrator for access." /></CardContent></Card>} />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
-          <Route path="/finance-erp" element={<CommunityFinanceErpPage />} />
+          <Route path="/finance-erp" element={<CommunityFinanceErpPage canManageBillingRuns={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
           <Route path="/maintenance" element={<CommunityMaintenancePage />} />
           <Route path="/governance-ext" element={<CommunityGovernanceExtPage />} />
           <Route path="/community-access" element={<CommunityAccessModerationPage />} />
