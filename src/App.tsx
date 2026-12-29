@@ -18,6 +18,8 @@ import BookingApprovalsPage from './BookingApprovalsPage';
 import AnalyticsPage from './AnalyticsPage';
 import WorkforcePage from './WorkforcePage';
 import NoticesPage from './NoticesPage';
+import SocietyDuesPage from './features/dues/SocietyDuesPage';
+import ParkingSlotsPage from './features/parking/ParkingSlotsPage';
 import GovernancePage from './GovernancePage';
 import KycReviewPage from './KycReviewPage';
 import ProcurementPage from './ProcurementPage';
@@ -83,7 +85,7 @@ function MembersRouteGate({ user }: { user: StoredUser }) {
   );
 }
 function EventsRouteGate({ user }: { user: StoredUser }) {
-  const canStream = hasAnyRole(user.role, user.roles, ['ADMIN', 'COMMUNITY_ADMIN', 'EVENT_ADMIN', 'EVENTS_ADMIN', 'SUPER_ADMIN'])
+  const canManage = hasAnyRole(user.role, user.roles, ['ADMIN', 'COMMUNITY_ADMIN', 'EVENT_ADMIN', 'EVENTS_ADMIN', 'SUPER_ADMIN'])
     || (user.permissions?.some((permission) => ['Create Event', 'Create/Edit Event Schedule', 'Manage Event Dashboard'].includes(permission)) ?? false);
   return (
     <PortalAccessProvider
@@ -93,12 +95,17 @@ function EventsRouteGate({ user }: { user: StoredUser }) {
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying event schedule access" /></div>}
       denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Events unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
-      <EventsPage canStream={canStream} />
+      <EventsPage canManage={canManage} />
     </PortalAccessProvider>
   );
 }
 
 function FacilitiesRouteGate({ user }: { user: StoredUser }) {
+  const may = (permission: string) => user.permissions?.includes(permission) ?? false;
+  const rights = {
+    facilities: may('Manage Resources'), categories: may('Manage Resource Categories'), prices: may('Manage Pricing'),
+    rules: may('Manage Booking Rules'), closedDays: may('Manage Maintenance'),
+  };
   return (
     <PortalAccessProvider
       portal="community-admin"
@@ -107,7 +114,7 @@ function FacilitiesRouteGate({ user }: { user: StoredUser }) {
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying facilities access" /></div>}
       denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facilities unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
-      <FacilitiesPage />
+      <FacilitiesPage rights={rights} />
     </PortalAccessProvider>
   );
 }
@@ -133,7 +140,7 @@ function ComplaintsRouteGate({ user }: { user: StoredUser }) {
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying complaints access" /></div>}
       denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Complaints unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
-      <ComplaintsPage />
+      <ComplaintsPage userId={Number(user.userId)} />
     </PortalAccessProvider>
   );
 }
@@ -148,6 +155,27 @@ function FinanceRouteGate({ user }: { user: StoredUser }) {
       denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Finance unavailable" description={closedPageText(decision)} /></CardContent></Card>}
     >
       <FinancePage />
+    </PortalAccessProvider>
+  );
+}
+
+// The server keeps the bills of the whole community to these roles.
+const DUES_ROLES = ['ADMIN', 'COMMUNITY_ADMIN', 'ADMIN_HUB_ADMIN', 'COMMUNITY_MGMT_ADMIN', 'FINANCE_MGMT_ADMIN', 'FINANCE_MANAGER', 'ESTATE_MANAGER'];
+const PARKING_ROLES = ['ADMIN', 'COMMUNITY_ADMIN'];
+function managesDues(user: StoredUser) { return hasAnyRole(user.role, user.roles, DUES_ROLES); }
+function managesParking(user: StoredUser) { return hasAnyRole(user.role, user.roles, PARKING_ROLES) || (user.permissions?.includes('Manage Parking') ?? false); }
+
+function SocietyDuesRouteGate({ user }: { user: StoredUser }) {
+  if (!managesDues(user)) return <Card><CardContent className="p-6"><PageHeader title="Society dues unavailable" description="Only administrators and finance staff can open the bills of the whole community." /></CardContent></Card>;
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={financeAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying finance access" /></div>}
+      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Society dues unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+    >
+      <SocietyDuesPage />
     </PortalAccessProvider>
   );
 }
@@ -224,7 +252,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/event-budgets' ? 'event-budgets' : location.pathname === '/tournament-budgets' ? 'tournament-budgets' : location.pathname === '/brs' ? 'brs' : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/email-gallery' ? 'email-gallery' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/event-budgets' ? 'event-budgets' : location.pathname === '/tournament-budgets' ? 'tournament-budgets' : location.pathname === '/brs' ? 'brs' : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/email-gallery' ? 'email-gallery' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/society-dues' ? 'society-dues' : location.pathname === '/parking-slots' ? 'parking-slots' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
   const subject: AccessSubject = user;
   const canOpen = (rule: PortalAccessRule) => evaluatePortalAccess('community-admin', subject, rule).allowed;
   const navGroups = [
@@ -239,6 +267,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'governance-ext', label: 'Elections, Bylaws & Polls', href: '/governance-ext' },
       { id: 'kyc', label: 'KYC Review', href: '/kyc' },
       { id: 'finance', label: 'Finance', href: '/finance', rule: financeAccessRule },
+      ...(managesDues(user) ? [{ id: 'society-dues', label: 'Society dues', href: '/society-dues', rule: financeAccessRule }] : []),
       { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp' },
       { id: 'brs', label: 'Bank Recon (BRS)', href: '/brs', rule: financeAccessRule },
       { id: 'maintenance', label: 'Assets, DG, Water & AMC', href: '/maintenance' },
@@ -250,6 +279,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       { id: 'email-gallery', label: 'Email Templates', href: '/email-gallery', rule: membersAccessRule },
       { id: 'facilities', label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
       { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
+      ...(managesParking(user) ? [{ id: 'parking-slots', label: 'Parking slots', href: '/parking-slots' }] : []),
       { id: 'complaints', label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
       { id: 'reports', label: 'Reports', href: '/reports', rule: reportsAccessRule },
       { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
@@ -272,6 +302,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
     { label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
     { label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
     { label: 'Finance', href: '/finance', rule: financeAccessRule },
+    ...(managesDues(user) ? [{ label: 'Society dues', href: '/society-dues', rule: financeAccessRule }] : []),
     { label: 'Reports', href: '/reports', rule: reportsAccessRule },
     { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
     { label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
@@ -329,7 +360,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/members" element={<MembersRouteGate user={user} />} />
           {managesRoles(user) ? <Route path="/access-control" element={<AccessControlPage />} /> : null}
           <Route path="/access-moderation" element={<CommunityAccessModerationPage />} />
-          <Route path="/notices" element={<NoticesPage />} />
+          <Route path="/notices" element={<NoticesPage userId={Number(user.userId)} />} />
           <Route path="/governance" element={<GovernancePage />} />
           <Route path="/kyc" element={<KycReviewPage />} />
           <Route path="/events" element={<EventsRouteGate user={user} />} />
@@ -342,6 +373,10 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/facilities" element={<FacilitiesRouteGate user={user} />} />
           <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
+          <Route path="/society-dues" element={<SocietyDuesRouteGate user={user} />} />
+          <Route path="/parking-slots" element={managesParking(user)
+            ? <ParkingSlotsPage communityId={user.communityId!} />
+            : <Card><CardContent className="p-6"><PageHeader title="Parking slots unavailable" description="Your account does not have permission to manage parking. Ask an administrator for access." /></CardContent></Card>} />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
           <Route path="/finance-erp" element={<CommunityFinanceErpPage />} />
           <Route path="/maintenance" element={<CommunityMaintenancePage />} />

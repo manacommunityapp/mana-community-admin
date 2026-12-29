@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { Field, FormDialog, controlClass } from '../../lib/FormDialog';
 import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
 import { findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
@@ -16,7 +17,19 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
+/** Turning somebody down needs a reason: it is what they are told. */
+function RejectDialog({ request, onClose, onDone }: { request: { id: string; name: string }; onClose(): void; onDone(): void }) {
+  const [reason, setReason] = useState('');
+  return (
+    <FormDialog danger title={`Reject the request from ${request.name}?`} action="Reject request" disabled={!reason.trim()} onClose={onClose}
+      onSubmit={async () => { await api.post(`/admin/join-requests/${request.id}/reject`, { reason: reason.trim() }); onDone(); }}>
+      <Field label="Reason" hint="They see this, so say what to do next."><textarea className={controlClass} rows={3} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
+    </FormDialog>
+  );
+}
+
 export default function CommunityAccessModerationPage() {
+  const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
   const [tab, setTab] = useState<AccessTab>('join-requests');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -104,10 +117,10 @@ export default function CommunityAccessModerationPage() {
             const id = String(req.id ?? idx);
             return (
               <Card key={id}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <div><p className="font-semibold">{textOf(req, 'fullName', 'userName')}</p><p className="text-xs text-slate-500">Unit: {textOf(req, 'unitNumber', 'flatNumber')} · {textOf(req, 'role', 'occupancyType')}</p></div>
+                <div><p className="font-semibold">{textOf(req, 'fullName', 'userName')}</p><p className="text-xs text-slate-500">Flat: {[req.block, req.flatNo].filter(Boolean).join('-') || '-'}{req.note ? ` · ${String(req.note)}` : ''}</p></div>
                 <div className="flex gap-2">
                   <Button size="sm" disabled={busy} onClick={() => void runAction('Join request approved.', () => ext.approveJoinRequest(id))}>Approve</Button>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Join request rejected.', () => ext.rejectJoinRequest(id))}>Reject</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting({ id, name: textOf(req, 'fullName', 'userName') })}>Reject</Button>
                 </div>
               </CardContent></Card>
             );
@@ -166,6 +179,7 @@ export default function CommunityAccessModerationPage() {
           </CardContent>
         </Card>
       )}
+      {rejecting ? <RejectDialog request={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); void runAction('Join request rejected.', async () => undefined); }} /> : null}
     </div>
   );
 }

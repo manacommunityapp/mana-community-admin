@@ -12,7 +12,7 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export default function ComplaintsPage() {
+export default function ComplaintsPage({ userId }: { userId: number }) {
   const [items, setItems] = useState<CommunityComplaintSummary[]>([]);
   const [status, setStatus] = useState<string>('ALL');
   const [page, setPage] = useState(0);
@@ -62,7 +62,7 @@ export default function ComplaintsPage() {
         <span className="text-sm text-slate-500">Page {page + 1} of {totalPages}</span>
         <Button variant="outline" disabled={page + 1 >= totalPages} onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}>Next</Button>
       </div> : null}
-      {selectedId !== null ? <ComplaintDetail key={selectedId} id={selectedId} onClose={() => setSelectedId(null)} onUpdated={() => setRevision((value) => value + 1)} /> : null}
+      {selectedId !== null ? <ComplaintDetail key={selectedId} id={selectedId} userId={userId} onClose={() => setSelectedId(null)} onUpdated={() => setRevision((value) => value + 1)} /> : null}
     </div>
   );
 }

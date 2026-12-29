@@ -1,14 +1,29 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createAutomationApi, createHubApi, type AutomationTrustCheckDecision } from '@manacommunityapp/api-sdk';
-import type { CommunityNoticeSummary } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, Textarea } from '@manacommunityapp/ui-kit';
+import { createAutomationApi, type AutomationTrustCheckDecision } from '@manacommunityapp/api-sdk';
+import { Badge, Button, Card, CardContent, EmptyState, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import NoticeFields from './NoticeFields';
 import { api } from './lib/api';
+import { FormDialog } from './lib/FormDialog';
+import { noticeDraft, noticeRequest, type Notice } from './lib/notices';
+import { statusLabel } from './lib/statusLabel';
 
-const hubApi = createHubApi(api);
 const automationApi = createAutomationApi();
 
-export default function NoticesPage() {
-  const [notices, setNotices] = useState<CommunityNoticeSummary[]>([]);
+function EditNotice({ notice, onClose, onSaved }: { notice: Notice; onClose(): void; onSaved(message: string): void }) {
+  const [draft, setDraft] = useState(() => noticeDraft(notice));
+  return (
+    <FormDialog size="lg" title="Edit announcement" action="Save changes" onClose={onClose}
+      onSubmit={async () => { await api.put(`/v1/notices/${notice.id}`, noticeRequest(draft, notice)); onSaved('The announcement was saved.'); }}>
+      <NoticeFields draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />
+    </FormDialog>
+  );
+}
+
+export default function NoticesPage({ userId }: { userId: number }) {
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [editing, setEditing] = useState<Notice | null>(null);
+  const [deleting, setDeleting] = useState<Notice | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -16,17 +31,15 @@ export default function NoticesPage() {
   const [statusMsg, setStatusMsg] = useState('');
   const [trustCheck, setTrustCheck] = useState<AutomationTrustCheckDecision | null>(null);
 
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [priority, setPriority] = useState<'NORMAL' | 'HIGH' | 'URGENT'>('NORMAL');
-  const [pinned, setPinned] = useState(false);
-  const [requiresAck, setRequiresAck] = useState(false);
+  const [draft, setDraft] = useState(() => noticeDraft());
+  const change = (patch: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...patch }));
+  const filled = Boolean(draft.title.trim() && draft.body.trim());
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setNotices(await hubApi.getAllAdminNotices());
+      setNotices((await api.get<Notice[] | null>('/v1/notices/all')) ?? []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load community notices.');
     } finally {
@@ -37,18 +50,16 @@ export default function NoticesPage() {
   useEffect(() => { void load(); }, [load]);
 
   async function formatWithAi() {
-    if (!title.trim() || !content.trim()) return;
+    if (!filled) return;
     setAiBusy(true);
     setError('');
     try {
       const formatted = await automationApi.formatStatutoryNotice({
-        title: title.trim(),
-        draftBody: content.trim(),
-        priority,
+        title: draft.title.trim(),
+        draftBody: draft.body.trim(),
+        priority: draft.priority === 'URGENT' || draft.priority === 'HIGH' ? draft.priority : 'NORMAL',
       });
-      setTitle(formatted.data.formattedTitle);
-      setContent(formatted.data.formattedBody);
-      if (formatted.data.requiresAcknowledgement) setRequiresAck(true);
+      change({ title: formatted.data.formattedTitle, body: formatted.data.formattedBody, ...(formatted.data.requiresAcknowledgement ? { requiresAcknowledgement: true } : {}) });
       setTrustCheck(
         automationApi.evaluateTrustCheck({
           actionKey: 'notice-broadcast',
@@ -66,22 +77,13 @@ export default function NoticesPage() {
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || !content.trim()) return;
+    if (!filled) return;
     setSaving(true);
     setError('');
     setStatusMsg('');
     try {
-      await hubApi.createNotice({
-        title: title.trim(),
-        content: content.trim(),
-        priority,
-        pinned,
-        requiresAcknowledgement: requiresAck,
-      });
-      setTitle('');
-      setContent('');
-      setPinned(false);
-      setRequiresAck(false);
+      await api.post('/v1/notices', noticeRequest(draft));
+      setDraft(noticeDraft());
       setTrustCheck(null);
       setStatusMsg('Announcement published.');
       await load();
@@ -89,6 +91,28 @@ export default function NoticesPage() {
       setError(cause instanceof Error ? cause.message : 'Could not publish announcement.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  function saved(text: string) {
+    setEditing(null);
+    setDeleting(null);
+    setStatusMsg(text);
+    void load();
+  }
+
+  async function togglePin(notice: Notice) {
+    setBusyId(notice.id);
+    setError('');
+    setStatusMsg('');
+    try {
+      const updated = await api.patch<Notice>(`/v1/notices/${notice.id}/pin`);
+      setNotices((current) => current.map((item) => (item.id === notice.id ? { ...item, ...updated } : item)));
+      setStatusMsg(updated.pinned ? 'The announcement is pinned to the top.' : 'The announcement is no longer pinned.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not change the pin.');
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -106,17 +130,7 @@ export default function NoticesPage() {
         <CardContent className="space-y-3 p-5">
           <h2 className="font-semibold">Publish new announcement</h2>
           <form className="space-y-3" onSubmit={publish}>
-            <Input required placeholder="Announcement title" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <Textarea required rows={3} placeholder="Details for residents..." value={content} onChange={(e) => setContent(e.target.value)} />
-            <div className="flex flex-wrap items-center gap-4 text-sm">
-              <select className="rounded-lg border border-slate-300 bg-white px-3 py-1.5" value={priority} onChange={(e) => setPriority(e.target.value as 'NORMAL' | 'HIGH' | 'URGENT')}>
-                <option value="NORMAL">Normal priority</option>
-                <option value="HIGH">High priority</option>
-                <option value="URGENT">Urgent alert</option>
-              </select>
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Pin notice</label>
-              <label className="flex items-center gap-1.5"><input type="checkbox" checked={requiresAck} onChange={(e) => setRequiresAck(e.target.checked)} /> Require acknowledgement</label>
-            </div>
+            <NoticeFields draft={draft} onChange={change} />
             {trustCheck ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-1">
                 <div className="flex items-center gap-2 font-semibold">
@@ -127,7 +141,7 @@ export default function NoticesPage() {
               </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={aiBusy || !title.trim() || !content.trim()} onClick={() => void formatWithAi()}>
+              <Button type="button" variant="outline" size="sm" disabled={aiBusy || !filled} onClick={() => void formatWithAi()}>
                 {aiBusy ? 'Formatting…' : 'AI Statutory Formatter'}
               </Button>
               <Button type="submit" size="sm" disabled={saving}>{saving ? 'Publishing…' : 'Publish announcement'}</Button>
@@ -148,15 +162,28 @@ export default function NoticesPage() {
                     <h3 className="font-semibold">{n.title}</h3>
                     {n.priority === 'URGENT' ? <Badge variant="danger">Urgent</Badge> : n.priority === 'HIGH' ? <Badge variant="warning">High</Badge> : null}
                     {n.pinned ? <Badge variant="info">Pinned</Badge> : null}
+                    {n.status && n.status !== 'PUBLISHED' ? <Badge>{statusLabel(n.status)}</Badge> : null}
                   </div>
                   <span className="text-xs text-slate-500">{n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}</span>
                 </div>
-                <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.body}</p>
+                <div className="flex flex-wrap gap-2">
+                  {n.authorId === userId ? <Button size="sm" variant="outline" aria-label={`Edit ${n.title}`} onClick={() => { setStatusMsg(''); setEditing(n); }}>Edit</Button> : null}
+                  <Button size="sm" variant="outline" disabled={busyId === n.id} aria-label={`${n.pinned ? 'Unpin' : 'Pin'} ${n.title}`} onClick={() => void togglePin(n)}>{n.pinned ? 'Unpin' : 'Pin'}</Button>
+                  <Button size="sm" variant="ghost" aria-label={`Delete ${n.title}`} onClick={() => { setStatusMsg(''); setDeleting(n); }}>Delete</Button>
+                </div>
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+      {editing ? <EditNotice key={editing.id} notice={editing} onClose={() => setEditing(null)} onSaved={saved} /> : null}
+      {deleting ? (
+        <FormDialog danger title={`Delete ${deleting.title}?`} action="Delete announcement" onClose={() => setDeleting(null)}
+          onSubmit={async () => { await api.delete(`/v1/notices/${deleting.id}`); saved('The announcement was deleted.'); }}>
+          <p className="text-sm">Residents can no longer read it. It cannot be brought back.</p>
+        </FormDialog>
+      ) : null}
     </div>
   );
 }
