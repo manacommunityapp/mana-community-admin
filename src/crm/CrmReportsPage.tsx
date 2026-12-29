@@ -21,6 +21,8 @@ import {
   formatLakhs,
 } from './crmApi';
 import { CrmNav } from './CrmNav';
+import { LoadProblemsBanner } from '../lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from '../lib/loadProblems';
 
 interface ReportField {
   key: string;
@@ -47,6 +49,7 @@ export default function CrmReportsPage() {
   const [leads, setLeads] = useState<CrmLead[]>([]);
   const [tags, setTags] = useState<CrmTag[]>([]);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [error, setError] = useState('');
 
   const [selectedCols, setSelectedCols] = useState<string[]>([
@@ -70,12 +73,14 @@ export default function CrmReportsPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [page, tagList] = await Promise.all([
         crmApi.getLeads({ size: 100 }),
-        crmApi.getTags().catch(() => []),
+        loads.load('tags', crmApi.getTags(), []),
       ]);
       setLeads(page.content ?? []);
       setTags(tagList);
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load leads for report.');
     } finally {
@@ -170,6 +175,7 @@ export default function CrmReportsPage() {
       <CrmNav />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {serverSummary ? <NotificationBanner variant="success">{serverSummary}</NotificationBanner> : null}
 
       <Card>

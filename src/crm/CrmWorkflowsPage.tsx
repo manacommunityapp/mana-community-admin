@@ -126,7 +126,7 @@ export default function CrmWorkflowsPage() {
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => void crmApi.deleteWorkflowRule(r.id!).then(() => loadAll())}
+              onClick={() => void runAction(() => crmApi.deleteWorkflowRule(r.id!))}
             >
               Delete
             </Button>
@@ -134,6 +134,20 @@ export default function CrmWorkflowsPage() {
         ) : null,
     },
   ];
+
+  async function runAction(request: () => Promise<unknown>) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await request();
+      await loadAll();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not complete that action.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-4">

@@ -357,6 +357,20 @@ export default function CrmRealEstatePage() {
     },
   ];
 
+  async function runAction(request: () => Promise<unknown>) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await request();
+      await loadAll();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not complete that action.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -498,7 +512,7 @@ export default function CrmRealEstatePage() {
                       <div className="text-xs text-slate-500">{p.pipelineType}{p.projectName ? ` · Project: ${p.projectName}` : ''}</div>
                     </div>
                     {p.id ? (
-                      <Button size="sm" variant="ghost" onClick={() => void crmApi.deletePipeline(p.id!).then(() => loadAll())}>
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void runAction(() => crmApi.deletePipeline(p.id!))}>
                         Delete
                       </Button>
                     ) : null}

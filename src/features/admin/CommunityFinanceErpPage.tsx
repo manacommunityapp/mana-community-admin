@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, In
 import { api } from '../../lib/api';
 import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
 import { countOf, findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
+import { localMonth } from '../../lib/dates';
 
 const ext = createPortalModulesApi(api);
 type ErpTab = 'cfbos' | 'cheques' | 'treasury' | 'tds';
@@ -130,7 +131,7 @@ export default function CommunityFinanceErpPage() {
           <Card>
             <CardHeader><CardTitle>Billing Runs & Invoices</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: new Date().toISOString().slice(0, 7) }))}>
+              <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: localMonth() }))}>
                 Generate Current Month Billing Run
               </Button>
               {problems.failed.has('billing runs') || problems.failed.has('invoices') ? <NotLoaded /> : null}

@@ -16,12 +16,15 @@ import {
 } from '@manacommunityapp/ui-kit';
 import { crmApi, formatLakhs } from './crmApi';
 import { CrmNav } from './CrmNav';
+import { LoadProblemsBanner } from '../lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from '../lib/loadProblems';
 
 export default function CrmBrokersPage() {
   const [brokers, setBrokers] = useState<CrmBroker[]>([]);
   const [commissions, setCommissions] = useState<CrmBrokerCommission[]>([]);
   const [leads, setLeads] = useState<CrmLead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -56,10 +59,11 @@ export default function CrmBrokersPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [bList, cList, lPage] = await Promise.all([
         crmApi.getBrokers(),
-        crmApi.getCommissions().catch(() => []),
-        crmApi.getLeads({ size: 100 }).catch(() => ({ content: [] } as { content: CrmLead[] })),
+        loads.load('commissions', crmApi.getCommissions(), []),
+        loads.load('leads', crmApi.getLeads({ size: 100 }), ({ content: [] } as { content: CrmLead[] })),
       ]);
       setBrokers(bList);
       setCommissions(cList);
@@ -69,6 +73,7 @@ export default function CrmBrokersPage() {
       if (bList[0]?.id) {
         crmApi.getBrokerPortalSummary(bList[0].id).then(setPortalSummary).catch(() => setPortalSummary(null));
       }
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load brokers.');
     } finally {
@@ -270,6 +275,7 @@ export default function CrmBrokersPage() {
       <CrmNav />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">

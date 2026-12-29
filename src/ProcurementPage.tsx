@@ -34,6 +34,9 @@ import {
   type DataTableColumn,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { daysFromNow, localDateTime } from './lib/dates';
 
 const procApi = createProcurementHubApi(api);
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -52,6 +55,7 @@ const FREQUENCIES: PurchaseCalendarFrequency[] = ['WEEKLY', 'MONTHLY', 'QUARTERL
 export default function ProcurementPage() {
   const [tab, setTab] = useState<Tab>('rfqs');
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -127,21 +131,22 @@ export default function ProcurementPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [
         st, rfqList, campList, aucList, poList, supList, lbList, calList, reList, sav, elig, finList,
       ] = await Promise.all([
-        procApi.getStats().catch(() => null),
-        procApi.getRfqs().catch(() => []),
-        procApi.getBulkBuyCampaigns().catch(() => []),
-        procApi.getOpenAuctions().catch(() => []),
-        procApi.getPurchaseOrders().catch(() => []),
-        procApi.getSuppliers().catch(() => []),
-        procApi.getReliabilityLeaderboard().catch(() => []),
-        procApi.getCalendarEntries().catch(() => []),
-        procApi.getReorderSuggestions().catch(() => []),
-        procApi.getSavingsDashboard().catch(() => null),
-        procApi.getFinanceEligibility().catch(() => null),
-        procApi.getFinanceApplications().catch(() => []),
+        loads.load('the summary', procApi.getStats(), null),
+        loads.load('requests for quotation', procApi.getRfqs(), []),
+        loads.load('bulk-buy campaigns', procApi.getBulkBuyCampaigns(), []),
+        loads.load('auctions', procApi.getOpenAuctions(), []),
+        loads.load('purchase orders', procApi.getPurchaseOrders(), []),
+        loads.load('suppliers', procApi.getSuppliers(), []),
+        loads.load('supplier ratings', procApi.getReliabilityLeaderboard(), []),
+        loads.load('the calendar', procApi.getCalendarEntries(), []),
+        loads.load('reorder suggestions', procApi.getReorderSuggestions(), []),
+        loads.load('savings', procApi.getSavingsDashboard(), null),
+        loads.load('finance eligibility', procApi.getFinanceEligibility(), null),
+        loads.load('finance applications', procApi.getFinanceApplications(), []),
       ]);
       setStats(st);
       setRfqs(rfqList);
@@ -155,6 +160,7 @@ export default function ProcurementPage() {
       setSavings(sav);
       setEligibility(elig);
       setFinanceApps(finList);
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load procurement workspace.');
     } finally {
@@ -204,9 +210,8 @@ export default function ProcurementPage() {
 
   async function handleCreateRfq(e: FormEvent) {
     e.preventDefault();
-    const today = new Date();
-    const quoteDead = new Date(today.getTime() + 14 * 86400000).toISOString().slice(0, 10);
-    const delivDead = new Date(today.getTime() + 30 * 86400000).toISOString().slice(0, 10);
+    const quoteDead = daysFromNow(14);
+    const delivDead = daysFromNow(30);
     await runAction(async () => {
       const created = await procApi.createRfq({
         title: rfqTitle.trim(),
@@ -230,20 +235,20 @@ export default function ProcurementPage() {
 
   async function inspectRfq(rfqId: number) {
     setSelectedRfqId(rfqId);
-    setQuotes(await procApi.getRfqQuotes(rfqId).catch(() => []));
+    setQuotes(await procApi.getRfqQuotes(rfqId).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : 'Could not load the quotes.'); return []; }));
   }
 
   async function inspectAuction(rfqId: number) {
     setSelectedAuctionRfqId(rfqId);
-    setAuctionBids(await procApi.getAuctionBids(rfqId).catch(() => []));
+    setAuctionBids(await procApi.getAuctionBids(rfqId).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : 'Could not load the bids.'); return []; }));
   }
 
   async function inspectPo(po: ProcurementPurchaseOrder) {
     setSelectedPoId(po.id);
     setGrnQty(String(po.items.reduce((s, it) => s + it.quantity, 0)));
     const [g, inv] = await Promise.all([
-      procApi.getGoodsReceipts(po.id).catch(() => []),
-      procApi.getInvoices(po.id).catch(() => []),
+      procApi.getGoodsReceipts(po.id).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : 'Could not load the goods receipts.'); return []; }),
+      procApi.getInvoices(po.id).catch((cause: unknown) => { setError(cause instanceof Error ? cause.message : 'Could not load the invoices.'); return []; }),
     ]);
     setGrns(g);
     setInvoices(inv);
@@ -270,7 +275,7 @@ export default function ProcurementPage() {
               variant="outline"
               disabled={busy}
               onClick={() => {
-                const deadline = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 19);
+                const deadline = localDateTime(new Date(Date.now() + 7 * 86400000));
                 void runAction(() => procApi.enableAuctionMode(r.id, deadline, r.estimatedValue).then(() => undefined), 'Reverse auction enabled.');
               }}
             >
@@ -302,13 +307,14 @@ export default function ProcurementPage() {
       </div>
 
       {error ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {notice ? <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active RFQs" value={stats?.activeRFQs ?? 0} />
-        <StatCard label="Purchase Orders" value={stats?.totalPOs ?? pos.length} />
-        <StatCard label="Verified Suppliers" value={stats?.activeSuppliers ?? suppliers.length} />
-        <StatCard label="Tracked Savings" value={fmt(savings?.totalSavings ?? stats?.totalSavings)} />
+        <StatCard label="Active RFQs" value={countOf(problems, stats?.activeRFQs ?? 0, 'the summary')} />
+        <StatCard label="Purchase Orders" value={countOf(problems, stats?.totalPOs ?? pos.length, 'the summary')} />
+        <StatCard label="Verified Suppliers" value={countOf(problems, stats?.activeSuppliers ?? suppliers.length, 'the summary')} />
+        <StatCard label="Tracked Savings" value={countOf(problems, fmt(savings?.totalSavings ?? stats?.totalSavings), 'savings')} />
       </div>
 
       <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Procurement sections">
@@ -400,7 +406,7 @@ export default function ProcurementPage() {
               className="grid gap-3 sm:grid-cols-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                const deadline = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
+                const deadline = daysFromNow(21);
                 void runAction(async () => {
                   const created = await procApi.createBulkBuyCampaign({
                     title: bbTitle.trim() || `${bbProduct.trim()} BulkBuy`,
@@ -642,9 +648,9 @@ export default function ProcurementPage() {
       ) : tab === 'calendar' ? (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard label="Total Savings" value={fmt(savings?.totalSavings)} />
-            <StatCard label="Total Spend" value={fmt(savings?.totalSpend)} />
-            <StatCard label="Savings Rate" value={`${savings?.savingsRate ?? 0}%`} />
+            <StatCard label="Total Savings" value={countOf(problems, fmt(savings?.totalSavings), 'savings')} />
+            <StatCard label="Total Spend" value={countOf(problems, fmt(savings?.totalSpend), 'savings')} />
+            <StatCard label="Savings Rate" value={countOf(problems, `${savings?.savingsRate ?? 0}%`, 'savings')} />
           </div>
 
           <Card><CardContent className="space-y-3 p-5">
@@ -653,7 +659,7 @@ export default function ProcurementPage() {
               className="grid gap-3 sm:grid-cols-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                const due = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+                const due = daysFromNow(7);
                 void runAction(async () => {
                   await procApi.createCalendarEntry({
                     title: calTitle.trim(),

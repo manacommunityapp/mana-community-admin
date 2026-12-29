@@ -15,6 +15,7 @@ import {
   StatCard,
 } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { localMonth } from '../../lib/dates';
 
 export type AdminOpsExtTab = 'event-budgets' | 'tournament-budgets' | 'brs' | 'inventory' | 'email-gallery';
 
@@ -90,7 +91,7 @@ export default function CommunityAdminOpsExtPage({
   const [trNotes, setTrNotes] = useState('');
 
   const [bankName, setBankName] = useState('');
-  const [stmtMonth, setStmtMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [stmtMonth, setStmtMonth] = useState(() => localMonth());
   const [openBal, setOpenBal] = useState('0');
   const [closeBal, setCloseBal] = useState('0');
 

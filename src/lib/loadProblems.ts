@@ -32,3 +32,22 @@ export function joinNames(names: string[]): string {
 export function countOf(problems: LoadProblems, value: number | string, ...parts: string[]): number | string {
   return parts.some((part) => problems.failed.has(part)) ? 'Unavailable' : value;
 }
+
+/**
+ * For loads started together: each keeps its own fallback when it fails, and the failures are remembered by name,
+ * so that an empty list on the page can be told apart from one that did not load.
+ */
+export function trackLoads() {
+  const names: string[] = [];
+  const results: PromiseSettledResult<unknown>[] = [];
+  return {
+    load<T, F>(name: string, request: Promise<T>, fallback: F): Promise<T | F> {
+      return request.catch((reason: unknown) => {
+        names.push(name);
+        results.push({ status: 'rejected', reason });
+        return fallback;
+      });
+    },
+    problems: (): LoadProblems => findLoadProblems(names, results),
+  };
+}

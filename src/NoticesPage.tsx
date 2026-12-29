@@ -56,7 +56,9 @@ export default function NoticesPage() {
           broadcastsToCommunity: true,
         }),
       );
-      setStatusMsg('AI statutory formatting applied. Review Trust Check before publishing.');
+      setStatusMsg(formatted.status === 'success'
+        ? 'AI statutory formatting applied. Review Trust Check before publishing.'
+        : 'AI is unavailable, so the standard circular template was applied. Check the wording and the reference number before publishing.');
     } finally {
       setAiBusy(false);
     }
