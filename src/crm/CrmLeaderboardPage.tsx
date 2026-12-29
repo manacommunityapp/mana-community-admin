@@ -135,7 +135,7 @@ export default function CrmLeaderboardPage() {
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardContent className="space-y-3 p-4">
             <h2 className="font-semibold text-slate-900">Agent Leaderboard</h2>
