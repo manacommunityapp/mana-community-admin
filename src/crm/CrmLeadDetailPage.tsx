@@ -32,6 +32,8 @@ import {
   formatLakhs,
 } from './crmApi';
 import { CrmNav } from './CrmNav';
+import { LoadProblemsBanner } from '../lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from '../lib/loadProblems';
 
 export default function CrmLeadDetailPage() {
   const { id } = useParams();
@@ -44,6 +46,7 @@ export default function CrmLeadDetailPage() {
   const [templates, setTemplates] = useState<CrmEmailTemplate[]>([]);
   const [units, setUnits] = useState<CrmUnit[]>([]);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -93,12 +96,13 @@ export default function CrmLeadDetailPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [leadData, docList, tagList, tplList, unitList] = await Promise.all([
         crmApi.getLead(leadId),
-        crmApi.getDocuments(leadId).catch(() => []),
-        crmApi.getTags().catch(() => []),
-        crmApi.getEmailTemplates().catch(() => []),
-        crmApi.getUnits().catch(() => []),
+        loads.load('documents', crmApi.getDocuments(leadId), []),
+        loads.load('tags', crmApi.getTags(), []),
+        loads.load('email templates', crmApi.getEmailTemplates(), []),
+        loads.load('units', crmApi.getUnits(), []),
       ]);
       setLead(leadData);
       setDocuments(docList);
@@ -107,6 +111,7 @@ export default function CrmLeadDetailPage() {
       setUnits(unitList);
       setEmailTo(leadData.email ?? '');
       setCostBasePrice(leadData.budgetLakhs ? String(leadData.budgetLakhs) : '120');
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load lead details.');
     } finally {
@@ -417,6 +422,7 @@ export default function CrmLeadDetailPage() {
       <CrmNav />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       {/* Stage & Approval Strip */}

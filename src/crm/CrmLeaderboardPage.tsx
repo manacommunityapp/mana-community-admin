@@ -15,6 +15,8 @@ import {
 } from '@manacommunityapp/ui-kit';
 import { crmApi, formatLakhs } from './crmApi';
 import { CrmNav } from './CrmNav';
+import { LoadProblemsBanner } from '../lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from '../lib/loadProblems';
 
 export default function CrmLeaderboardPage() {
   const now = new Date();
@@ -24,6 +26,7 @@ export default function CrmLeaderboardPage() {
   const [targets, setTargets] = useState<CrmSalesTarget[]>([]);
   const [agents, setAgents] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -36,15 +39,17 @@ export default function CrmLeaderboardPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [lb, tgt, agentList] = await Promise.all([
         crmApi.getLeaderboard(month, year),
         crmApi.getSalesTargets(month, year),
-        crmApi.getAgents().catch(() => []),
+        loads.load('agents', crmApi.getAgents(), []),
       ]);
       setLeaderboard(lb);
       setTargets(tgt);
       setAgents(agentList);
       if (!agentName && agentList.length > 0) setAgentName(agentList[0]);
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load leaderboard & targets.');
     } finally {
@@ -133,6 +138,7 @@ export default function CrmLeaderboardPage() {
       <CrmNav />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

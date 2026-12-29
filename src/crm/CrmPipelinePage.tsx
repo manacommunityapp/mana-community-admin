@@ -25,6 +25,8 @@ import {
   formatLakhs,
 } from './crmApi';
 import { CrmNav } from './CrmNav';
+import { LoadProblemsBanner } from '../lib/LoadProblemsBanner';
+import { countOf, NO_PROBLEMS, trackLoads } from '../lib/loadProblems';
 
 export default function CrmPipelinePage() {
   const [leads, setLeads] = useState<CrmLead[]>([]);
@@ -34,6 +36,7 @@ export default function CrmPipelinePage() {
   const [agents, setAgents] = useState<string[]>([]);
   const [dueCount, setDueCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -64,17 +67,18 @@ export default function CrmPipelinePage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [page, ana, tagList, agentList, due, pipeList] = await Promise.all([
         crmApi.getLeads({
           size: 100,
           projectName: projectFilter || undefined,
           pipelineId: pipelineFilter ? Number(pipelineFilter) : undefined,
         }),
-        crmApi.getAnalytics().catch(() => null),
-        crmApi.getTags().catch(() => []),
-        crmApi.getAgents().catch(() => []),
-        crmApi.getDueFollowUps(0, 1).catch(() => ({ totalElements: 0 } as { totalElements: number })),
-        crmApi.getPipelines().catch(() => []),
+        loads.load('the summary figures', crmApi.getAnalytics(), null),
+        loads.load('tags', crmApi.getTags(), []),
+        loads.load('agents', crmApi.getAgents(), []),
+        loads.load('due follow-ups', crmApi.getDueFollowUps(0, 1), ({ totalElements: 0 } as { totalElements: number })),
+        loads.load('pipelines', crmApi.getPipelines(), []),
       ]);
       setLeads(page.content ?? []);
       setAnalytics(ana);
@@ -82,6 +86,7 @@ export default function CrmPipelinePage() {
       setAgents(agentList);
       setPipelines(pipeList);
       setDueCount(due.totalElements ?? 0);
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load CRM pipeline.');
     } finally {
@@ -227,16 +232,17 @@ export default function CrmPipelinePage() {
       <CrmNav />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total Leads" value={analytics?.totalLeads ?? leads.length} />
         <StatCard
           label="Weighted Forecast"
-          value={formatLakhs(analytics?.forecast?.weightedRevenueLakhs ?? 0)}
+          value={countOf(problems, formatLakhs(analytics?.forecast?.weightedRevenueLakhs ?? 0), 'the summary figures')}
         />
-        <StatCard label="Hot Leads" value={analytics?.hotLeads ?? 0} />
-        <StatCard label="Due Follow-ups" value={dueCount} />
+        <StatCard label="Hot Leads" value={countOf(problems, analytics?.hotLeads ?? 0, 'the summary figures')} />
+        <StatCard label="Due Follow-ups" value={countOf(problems, dueCount, 'due follow-ups')} />
       </div>
 
       <Card>

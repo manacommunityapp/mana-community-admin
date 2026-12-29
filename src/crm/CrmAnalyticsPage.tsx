@@ -16,24 +16,29 @@ import {
 } from '@manacommunityapp/ui-kit';
 import { CRM_STAGE_META, crmApi, formatLakhs } from './crmApi';
 import { CrmNav } from './CrmNav';
+import { LoadProblemsBanner } from '../lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from '../lib/loadProblems';
 
 export default function CrmAnalyticsPage() {
   const [analytics, setAnalytics] = useState<CrmAnalytics | null>(null);
   const [staleLeads, setStaleLeads] = useState<CrmLead[]>([]);
   const [staleDays, setStaleDays] = useState('7');
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [error, setError] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [ana, stale] = await Promise.all([
         crmApi.getAnalytics(),
-        crmApi.getStaleLeads(Number(staleDays) || 7).catch(() => []),
+        loads.load('stale leads', crmApi.getStaleLeads(Number(staleDays) || 7), []),
       ]);
       setAnalytics(ana);
       setStaleLeads(stale);
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load CRM analytics.');
     } finally {
@@ -85,6 +90,7 @@ export default function CrmAnalyticsPage() {
       <CrmNav />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
 
       {loading || !analytics ? (
         <div className="grid min-h-48 place-items-center">
