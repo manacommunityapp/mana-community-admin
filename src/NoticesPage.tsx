@@ -1,19 +1,28 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createAutomationApi, type AutomationTrustCheckDecision } from '@manacommunityapp/api-sdk';
-import { Badge, Button, Card, CardContent, EmptyState, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import { Badge, Button, EmptyState, NotificationBanner } from '@manacommunityapp/ui-kit';
 import NoticeFields from './NoticeFields';
 import { api } from './lib/api';
 import { FormDialog } from './lib/FormDialog';
 import { noticeDraft, noticeRequest, type Notice } from './lib/notices';
 import { statusLabel } from './lib/statusLabel';
+import { ModuleTabs, SkeletonList, StatusPill } from './components/StitchUi';
 
 const automationApi = createAutomationApi();
 
 function EditNotice({ notice, onClose, onSaved }: { notice: Notice; onClose(): void; onSaved(message: string): void }) {
   const [draft, setDraft] = useState(() => noticeDraft(notice));
   return (
-    <FormDialog size="lg" title="Edit announcement" action="Save changes" onClose={onClose}
-      onSubmit={async () => { await api.put(`/v1/notices/${notice.id}`, noticeRequest(draft, notice)); onSaved('The announcement was saved.'); }}>
+    <FormDialog
+      size="lg"
+      title="Edit announcement"
+      action="Save changes"
+      onClose={onClose}
+      onSubmit={async () => {
+        await api.put(`/v1/notices/${notice.id}`, noticeRequest(draft, notice));
+        onSaved('The announcement was saved.');
+      }}
+    >
       <NoticeFields draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />
     </FormDialog>
   );
@@ -47,7 +56,9 @@ export default function NoticesPage({ userId }: { userId: number }) {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function formatWithAi() {
     if (!filled) return;
@@ -59,7 +70,11 @@ export default function NoticesPage({ userId }: { userId: number }) {
         draftBody: draft.body.trim(),
         priority: draft.priority === 'URGENT' || draft.priority === 'HIGH' ? draft.priority : 'NORMAL',
       });
-      change({ title: formatted.data.formattedTitle, body: formatted.data.formattedBody, ...(formatted.data.requiresAcknowledgement ? { requiresAcknowledgement: true } : {}) });
+      change({
+        title: formatted.data.formattedTitle,
+        body: formatted.data.formattedBody,
+        ...(formatted.data.requiresAcknowledgement ? { requiresAcknowledgement: true } : {}),
+      });
       setTrustCheck(
         automationApi.evaluateTrustCheck({
           actionKey: 'notice-broadcast',
@@ -67,9 +82,11 @@ export default function NoticesPage({ userId }: { userId: number }) {
           broadcastsToCommunity: true,
         }),
       );
-      setStatusMsg(formatted.status === 'success'
-        ? 'AI statutory formatting applied. Review Trust Check before publishing.'
-        : 'AI is unavailable, so the standard circular template was applied. Check the wording and the reference number before publishing.');
+      setStatusMsg(
+        formatted.status === 'success'
+          ? 'AI statutory formatting applied. Review Trust Check before publishing.'
+          : 'AI is unavailable, so the standard circular template was applied. Check the wording and the reference number before publishing.',
+      );
     } finally {
       setAiBusy(false);
     }
@@ -117,22 +134,49 @@ export default function NoticesPage({ userId }: { userId: number }) {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Community Announcements"
-        description="Publish official notices, urgent broadcasts, and circulars requiring resident acknowledgement."
-        actions={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>Refresh</Button>}
-      />
-      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
-      {statusMsg ? <NotificationBanner variant="success">{statusMsg}</NotificationBanner> : null}
+    <div className="flex flex-col gap-5 lg:gap-6">
+      <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-headline text-2xl font-semibold text-[#0D0D2B]">Governance &amp; announcements</h1>
+          <p className="text-sm text-[#5B6084]">
+            Publish official community notices, urgent broadcasts, and circulars requiring resident acknowledgement.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+          Refresh
+        </Button>
+      </header>
 
-      <Card>
-        <CardContent className="space-y-3 p-5">
-          <h2 className="font-semibold">Publish new announcement</h2>
-          <form className="space-y-3" onSubmit={publish}>
+      <ModuleTabs
+        label="Governance and notices sections"
+        items={[
+          { label: 'Notices & publishing', to: '/notices' },
+          { label: 'Governance & voting', to: '/governance' },
+          { label: 'Elections, bylaws & polls', to: '/governance-ext' },
+        ]}
+      />
+
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {statusMsg ? (
+        <NotificationBanner variant="success" onDismiss={() => setStatusMsg('')}>
+          {statusMsg}
+        </NotificationBanner>
+      ) : null}
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Draft & Publish Notice Form (7 cols) */}
+        <section className="flex flex-col gap-4 rounded-xl border border-[#DCE2F2] bg-white p-5 lg:col-span-7 lg:p-6">
+          <header className="border-b border-[#DCE2F2] pb-3">
+            <h2 className="text-base font-semibold text-[#0D0D2B]">Draft &amp; publish notice</h2>
+            <p className="text-xs text-[#5B6084]">
+              Publishing sends notifications and updates the community bulletin for selected audiences.
+            </p>
+          </header>
+
+          <form className="flex flex-col gap-4" onSubmit={publish}>
             <NoticeFields draft={draft} onChange={change} />
             {trustCheck ? (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-1">
+              <div className="space-y-1 rounded-lg border border-[#DCE2F2] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
                 <div className="flex items-center gap-2 font-semibold">
                   <span>Human-in-the-Loop Trust Check</span>
                   <Badge variant="warning">{trustCheck.riskLevel} RISK</Badge>
@@ -140,48 +184,118 @@ export default function NoticesPage({ userId }: { userId: number }) {
                 <p>{trustCheck.reasons.join(' ')}</p>
               </div>
             ) : null}
-            <div className="flex flex-wrap gap-2">
+            <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#DCE2F2] pt-3">
               <Button type="button" variant="outline" size="sm" disabled={aiBusy || !filled} onClick={() => void formatWithAi()}>
                 {aiBusy ? 'Formatting…' : 'AI Statutory Formatter'}
               </Button>
-              <Button type="submit" size="sm" disabled={saving}>{saving ? 'Publishing…' : 'Publish announcement'}</Button>
-            </div>
+              <Button type="submit" size="sm" disabled={saving || !filled}>
+                {saving ? 'Publishing…' : 'Publish notice'}
+              </Button>
+            </footer>
           </form>
-        </CardContent>
-      </Card>
+        </section>
 
-      {loading ? <div className="grid min-h-36 place-items-center"><Spinner label="Loading notices" /></div> : notices.length === 0 ? (
-        <EmptyState title="No announcements" description="No community notices have been published yet." />
-      ) : (
-        <div className="space-y-3">
-          {notices.map((n) => (
-            <Card key={n.id}>
-              <CardContent className="space-y-2 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold">{n.title}</h3>
-                    {n.priority === 'URGENT' ? <Badge variant="danger">Urgent</Badge> : n.priority === 'HIGH' ? <Badge variant="warning">High</Badge> : null}
-                    {n.pinned ? <Badge variant="info">Pinned</Badge> : null}
-                    {n.status && n.status !== 'PUBLISHED' ? <Badge>{statusLabel(n.status)}</Badge> : null}
-                  </div>
-                  <span className="text-xs text-slate-500">{n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}</span>
-                </div>
-                <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.body}</p>
-                <div className="flex flex-wrap gap-2">
-                  {n.authorId === userId ? <Button size="sm" variant="outline" aria-label={`Edit ${n.title}`} onClick={() => { setStatusMsg(''); setEditing(n); }}>Edit</Button> : null}
-                  <Button size="sm" variant="outline" disabled={busyId === n.id} aria-label={`${n.pinned ? 'Unpin' : 'Pin'} ${n.title}`} onClick={() => void togglePin(n)}>{n.pinned ? 'Unpin' : 'Pin'}</Button>
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${n.title}`} onClick={() => { setStatusMsg(''); setDeleting(n); }}>Delete</Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+        {/* Published Announcements Feed (5 cols) */}
+        <section className="flex flex-col gap-3 lg:col-span-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#0D0D2B]">
+              Published notices ({notices.length})
+            </h2>
+          </div>
+
+          {loading ? (
+            <SkeletonList rows={4} label="Loading notices" />
+          ) : notices.length === 0 ? (
+            <div className="rounded-xl border border-[#DCE2F2] bg-white p-8">
+              <EmptyState title="No announcements" description="No community notices have been published yet." />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {notices.map((n) => (
+                <article
+                  key={n.id}
+                  className="flex flex-col gap-2.5 rounded-xl border border-[#DCE2F2] bg-white p-4 lg:p-5"
+                >
+                  <header className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold text-[#0D0D2B]">{n.title}</h3>
+                      {n.priority === 'URGENT' ? (
+                        <StatusPill tone="error">Urgent</StatusPill>
+                      ) : n.priority === 'HIGH' ? (
+                        <StatusPill tone="warning">High</StatusPill>
+                      ) : null}
+                      {n.pinned ? <StatusPill tone="info">Pinned</StatusPill> : null}
+                      {n.status && n.status !== 'PUBLISHED' ? (
+                        <StatusPill tone="neutral">{statusLabel(n.status)}</StatusPill>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-xs text-[#5B6084] tabular-nums">
+                      {n.createdAt
+                        ? new Date(n.createdAt).toLocaleDateString('en-GB', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : ''}
+                    </span>
+                  </header>
+                  <p className="whitespace-pre-wrap text-sm text-[#5B6084]">{n.body}</p>
+                  <footer className="flex flex-wrap items-center gap-2 border-t border-[#DCE2F2] pt-2.5">
+                    {n.authorId === userId ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Edit ${n.title}`}
+                        onClick={() => {
+                          setStatusMsg('');
+                          setEditing(n);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busyId === n.id}
+                      aria-label={`${n.pinned ? 'Unpin' : 'Pin'} ${n.title}`}
+                      onClick={() => void togglePin(n)}
+                    >
+                      {n.pinned ? 'Unpin' : 'Pin'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-[#DC2626] hover:bg-[#FEF2F2]"
+                      aria-label={`Delete ${n.title}`}
+                      onClick={() => {
+                        setStatusMsg('');
+                        setDeleting(n);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </footer>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
       {editing ? <EditNotice key={editing.id} notice={editing} onClose={() => setEditing(null)} onSaved={saved} /> : null}
       {deleting ? (
-        <FormDialog danger title={`Delete ${deleting.title}?`} action="Delete announcement" onClose={() => setDeleting(null)}
-          onSubmit={async () => { await api.delete(`/v1/notices/${deleting.id}`); saved('The announcement was deleted.'); }}>
-          <p className="text-sm">Residents can no longer read it. It cannot be brought back.</p>
+        <FormDialog
+          danger
+          title={`Delete ${deleting.title}?`}
+          action="Delete announcement"
+          onClose={() => setDeleting(null)}
+          onSubmit={async () => {
+            await api.delete(`/v1/notices/${deleting.id}`);
+            saved('The announcement was deleted.');
+          }}
+        >
+          <p className="text-sm text-[#5B6084]">Residents can no longer read it. It cannot be brought back.</p>
         </FormDialog>
       ) : null}
     </div>

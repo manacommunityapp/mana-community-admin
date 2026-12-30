@@ -60,7 +60,7 @@ export default function CrmAnalyticsPage() {
       key: 'leadName',
       header: 'Lead',
       cell: (r) => (
-        <Link to={`/cpos/crm/leads/${r.id}`} className="font-semibold text-emerald-800 hover:underline">
+        <Link to={`/cpos/crm/leads/${r.id}`} className="font-semibold text-[#4F46E5] hover:underline">
           {r.leadName}
         </Link>
       ),
@@ -125,7 +125,7 @@ export default function CrmAnalyticsPage() {
                       </div>
                       <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className="h-full rounded-full bg-emerald-600"
+                          className="h-full rounded-full bg-[#4F46E5]"
                           style={{ width: `${Math.min(100, f.pct)}%` }}
                         />
                       </div>
@@ -156,7 +156,7 @@ export default function CrmAnalyticsPage() {
                           {sf.leads} leads · {sf.probabilityPct}% prob
                         </span>
                       </div>
-                      <span className="font-semibold text-emerald-800">
+                      <span className="font-semibold text-[#4F46E5]">
                         {formatLakhs(sf.weightedRevenueLakhs)}
                       </span>
                     </div>
@@ -204,12 +204,12 @@ export default function CrmAnalyticsPage() {
                     const intensity = h.count / maxHourCount;
                     const bg =
                       h.count === 0
-                        ? 'bg-slate-100 text-slate-400'
+                        ? 'bg-[#E8EDF8] text-[#5B6084]'
                         : intensity >= 0.66
-                          ? 'bg-emerald-700 text-white'
+                          ? 'bg-[#312E81] text-white'
                           : intensity >= 0.33
-                            ? 'bg-emerald-400 text-slate-900'
-                            : 'bg-emerald-100 text-emerald-900';
+                            ? 'bg-[#4F46E5] text-white'
+                            : 'bg-[#EEF2FF] text-[#312E81]';
                     return (
                       <div
                         key={h.hour}

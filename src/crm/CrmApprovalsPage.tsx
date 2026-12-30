@@ -78,7 +78,7 @@ export default function CrmApprovalsPage() {
       key: 'leadName',
       header: 'Lead',
       cell: (r) => (
-        <Link to={`/cpos/crm/leads/${r.id}`} className="font-semibold text-emerald-800 hover:underline">
+        <Link to={`/cpos/crm/leads/${r.id}`} className="font-semibold text-[#4F46E5] hover:underline">
           {r.leadName}
         </Link>
       ),

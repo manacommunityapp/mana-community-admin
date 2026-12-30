@@ -189,7 +189,7 @@ export default function CrmReportsPage() {
                   <label
                     key={f.key}
                     className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                      checked ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600'
+                      checked ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#312E81]' : 'border-[#DCE2F2] text-[#5B6084]'
                     }`}
                   >
                     <input

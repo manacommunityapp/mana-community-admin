@@ -1,5 +1,5 @@
-import { Link, useLocation } from 'react-router';
-import { cn } from '@manacommunityapp/ui-kit';
+import { useLocation } from 'react-router';
+import { ModuleTabs } from '../components/StitchUi';
 
 const CRM_TABS = [
   { label: 'Pipeline', path: '/cpos/crm', exact: true },
@@ -19,24 +19,14 @@ export function CrmNav() {
   const { pathname } = useLocation();
 
   return (
-    <nav aria-label="CPOS CRM sections" className="mb-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-      {CRM_TABS.map((tab) => {
-        const active = tab.exact ? pathname === tab.path : pathname.startsWith(tab.path);
-        return (
-          <Link
-            key={tab.path}
-            to={tab.path}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-              active
-                ? 'bg-emerald-700 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <ModuleTabs
+      label="CPOS CRM sections"
+      className="mb-2"
+      items={CRM_TABS.map((tab) => ({
+        label: tab.label,
+        to: tab.path,
+        active: tab.exact ? pathname === tab.path : pathname.startsWith(tab.path),
+      }))}
+    />
   );
 }

@@ -425,7 +425,7 @@ export default function CommunityAdminOpsExtPage({
                   return (
                     <div
                       key={String(s.id ?? idx)}
-                      className={`cursor-pointer space-y-2 rounded-lg border p-3 text-sm ${active ? 'border-emerald-700 bg-emerald-50/40' : ''}`}
+                      className={`cursor-pointer space-y-2 rounded-lg border p-3 text-sm ${active ? 'border-[#4F46E5] bg-[#EEF2FF]/60' : 'border-[#DCE2F2]'}`}
                       onClick={() => { if (sid) setSelectedSessionId(sid); }}
                     >
                       <div className="flex items-center justify-between">

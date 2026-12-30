@@ -528,7 +528,7 @@ export default function CrmLeadDetailPage() {
             <CardContent className="space-y-3 p-4">
               <h2 className="font-semibold text-slate-900">Linked Property Unit</h2>
               {lead.unitNumber ? (
-                <p className="text-xs font-semibold text-emerald-800">
+                <p className="text-xs font-semibold text-[#4F46E5]">
                   Soft-Held: Unit {lead.unitNumber} {lead.projectName ? `(${lead.projectName})` : ''}
                 </p>
               ) : null}
@@ -620,7 +620,7 @@ export default function CrmLeadDetailPage() {
                 type="file"
                 aria-label="Upload lead document"
                 onChange={(e) => void handleUploadDoc(e)}
-                className="block w-full text-xs text-slate-700 file:mr-2 file:rounded file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700"
+                className="block w-full text-xs text-[#5B6084] file:mr-2 file:rounded file:border-0 file:bg-[#EEF2FF] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#4F46E5]"
               />
               {documents.length === 0 ? (
                 <p className="text-xs text-slate-500">No documents uploaded.</p>
@@ -837,7 +837,7 @@ export default function CrmLeadDetailPage() {
                 <div>Base + Floor Rise + Parking: <strong>{formatLakhs(costSheet.taxableValueLakhs)}</strong></div>
                 <div>GST ({costSheet.gstPct}%): <strong>{formatLakhs(costSheet.gstLakhs)}</strong></div>
                 <div>Stamp Duty ({costSheet.stampDutyPct}%): <strong>{formatLakhs(costSheet.stampDutyLakhs)}</strong></div>
-                <div>All-Inclusive Total: <strong className="text-emerald-800">{formatLakhs(costSheet.totalAllInclusiveLakhs)}</strong></div>
+                <div>All-Inclusive Total: <strong className="text-[#4F46E5]">{formatLakhs(costSheet.totalAllInclusiveLakhs)}</strong></div>
               </div>
               <div className="border-t border-slate-200 pt-2">
                 <p className="mb-1 text-xs font-semibold uppercase text-slate-600">Milestone Payment Plan</p>

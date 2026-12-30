@@ -13,10 +13,9 @@ import {
   NotificationBanner,
   PageHeader,
   Select,
-  Spinner,
-  StatCard,
   Textarea,
 } from '@manacommunityapp/ui-kit';
+import { MetricCard, SkeletonList } from '../components/StitchUi';
 import {
   CRM_ACTIVE_STAGES,
   CRM_SOURCES,
@@ -236,13 +235,15 @@ export default function CrmPipelinePage() {
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Leads" value={analytics?.totalLeads ?? leads.length} />
-        <StatCard
-          label="Weighted Forecast"
+        <MetricCard label="Total leads" value={analytics?.totalLeads ?? leads.length} icon="real_estate_agent" iconTone="primary" />
+        <MetricCard
+          label="Weighted forecast"
           value={countOf(problems, formatLakhs(analytics?.forecast?.weightedRevenueLakhs ?? 0), 'the summary figures')}
+          icon="trending_up"
+          iconTone="success"
         />
-        <StatCard label="Hot Leads" value={countOf(problems, analytics?.hotLeads ?? 0, 'the summary figures')} />
-        <StatCard label="Due Follow-ups" value={countOf(problems, dueCount, 'due follow-ups')} />
+        <MetricCard label="Hot leads" value={countOf(problems, analytics?.hotLeads ?? 0, 'the summary figures')} icon="local_fire_department" iconTone="warning" />
+        <MetricCard label="Due follow-ups" value={countOf(problems, dueCount, 'due follow-ups')} icon="schedule" iconTone="info" />
       </div>
 
       <Card>
@@ -296,9 +297,7 @@ export default function CrmPipelinePage() {
       </Card>
 
       {loading ? (
-        <div className="grid min-h-48 place-items-center">
-          <Spinner label="Loading CRM pipeline…" />
-        </div>
+        <SkeletonList rows={5} label="Loading CRM pipeline…" />
       ) : filteredLeads.length === 0 ? (
         <EmptyState
           title="No leads match your filters"
@@ -320,111 +319,109 @@ export default function CrmPipelinePage() {
             const totalLakhs = stageLeads.reduce((s, l) => s + (l.budgetLakhs || 0), 0);
 
             return (
-              <Card key={stage} className="flex flex-col">
-                <CardContent className="flex flex-1 flex-col gap-3 p-4">
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant={meta.badge}>{meta.label}</Badge>
-                      <span className="text-xs font-semibold text-slate-600">{stageLeads.length}</span>
-                    </div>
-                    <span className="text-xs font-medium text-slate-500">{formatLakhs(totalLakhs)}</span>
+              <section key={stage} className="flex flex-col gap-3 rounded-xl border border-[#DCE2F2] bg-[#E8EDF8]/65 p-4">
+                <div className="flex items-center justify-between border-b border-[#DCE2F2] pb-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={meta.badge}>{meta.label}</Badge>
+                    <span className="font-mono text-xs font-semibold text-[#0D0D2B] tabular-nums">{stageLeads.length}</span>
                   </div>
+                  <span className="font-mono text-xs font-medium text-[#5B6084] tabular-nums">{formatLakhs(totalLakhs)}</span>
+                </div>
 
-                  {stageLeads.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-slate-400">No leads in {meta.label}</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {stageLeads.map((lead) => (
-                        <div
-                          key={lead.id}
-                          data-lead-card={lead.leadName}
-                          className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 shadow-xs"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <Link
-                                to={`/cpos/crm/leads/${lead.id}`}
-                                className="font-semibold text-emerald-800 hover:underline"
-                              >
-                                {lead.leadName}
-                              </Link>
-                              <p className="text-xs text-slate-600">
-                                {lead.phone || lead.email || 'No contact'} · {lead.source}
-                              </p>
-                            </div>
-                            <Badge variant={lead.aiScore >= 70 ? 'success' : lead.aiScore >= 45 ? 'warning' : 'default'}>
-                              Score {lead.aiScore}
-                            </Badge>
-                          </div>
-
-                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                            <span className="font-medium text-slate-900">{formatLakhs(lead.budgetLakhs)}</span>
-                            {lead.unitNumber ? <Badge variant="info">Unit {lead.unitNumber}</Badge> : null}
-                            {lead.projectName ? <Badge variant="default">{lead.projectName}</Badge> : null}
-                            {lead.assignedTo ? <span>· {lead.assignedTo}</span> : null}
-                            {lead.daysInStage >= 7 && lead.stage !== 'CLOSED' && lead.stage !== 'LOST' ? (
-                              <Badge variant="danger">Stale {lead.daysInStage}d</Badge>
-                            ) : null}
-                            {lead.approvalStatus === 'PENDING_APPROVAL' ? (
-                              <Badge variant="warning">Pending Approval</Badge>
-                            ) : lead.approvalStatus === 'APPROVED' ? (
-                              <Badge variant="success">Approved</Badge>
-                            ) : lead.approvalStatus === 'REJECTED' ? (
-                              <Badge variant="danger">Rejected</Badge>
-                            ) : null}
-                          </div>
-
-                          {lead.tags && lead.tags.length > 0 ? (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {lead.tags.map((tag) => (
-                                <span
-                                  key={tag.id}
-                                  className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
-                                  style={{ backgroundColor: `${tag.color}22`, color: tag.color }}
-                                >
-                                  {tag.name}
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
-
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                {stageLeads.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#5B6084]">No leads in {meta.label}</p>
+                ) : (
+                  <div className="space-y-3">
+                    {stageLeads.map((lead) => (
+                      <article
+                        key={lead.id}
+                        data-lead-card={lead.leadName}
+                        className="rounded-lg border border-[#DCE2F2] bg-white p-3.5 transition-colors hover:border-[#4F46E5]"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
                             <Link
                               to={`/cpos/crm/leads/${lead.id}`}
-                              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              className="font-semibold text-[#4F46E5] hover:underline"
                             >
-                              View 360°
+                              {lead.leadName}
                             </Link>
-                            {nextStage ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={busy}
-                                onClick={() => void handleMoveStage(lead, nextStage)}
-                              >
-                                Move → {CRM_STAGE_META[nextStage].label}
-                              </Button>
-                            ) : null}
-                            {lead.stage !== 'CLOSED' && lead.stage !== 'LOST' ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={busy}
-                                onClick={() => {
-                                  setLostLead(lead);
-                                  setLostReason('');
-                                }}
-                              >
-                                Mark Lost
-                              </Button>
-                            ) : null}
+                            <p className="text-xs text-[#5B6084]">
+                              {lead.phone || lead.email || 'No contact'} · {lead.source}
+                            </p>
                           </div>
+                          <Badge variant={lead.aiScore >= 70 ? 'success' : lead.aiScore >= 45 ? 'warning' : 'default'}>
+                            Score {lead.aiScore}
+                          </Badge>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#5B6084]">
+                          <span className="font-mono font-medium text-[#0D0D2B] tabular-nums">{formatLakhs(lead.budgetLakhs)}</span>
+                          {lead.unitNumber ? <Badge variant="info">Unit {lead.unitNumber}</Badge> : null}
+                          {lead.projectName ? <Badge variant="default">{lead.projectName}</Badge> : null}
+                          {lead.assignedTo ? <span>· {lead.assignedTo}</span> : null}
+                          {lead.daysInStage >= 7 && lead.stage !== 'CLOSED' && lead.stage !== 'LOST' ? (
+                            <Badge variant="danger">Stale {lead.daysInStage}d</Badge>
+                          ) : null}
+                          {lead.approvalStatus === 'PENDING_APPROVAL' ? (
+                            <Badge variant="warning">Pending Approval</Badge>
+                          ) : lead.approvalStatus === 'APPROVED' ? (
+                            <Badge variant="success">Approved</Badge>
+                          ) : lead.approvalStatus === 'REJECTED' ? (
+                            <Badge variant="danger">Rejected</Badge>
+                          ) : null}
+                        </div>
+
+                        {lead.tags && lead.tags.length > 0 ? (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {lead.tags.map((tag) => (
+                              <span
+                                key={tag.id}
+                                className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                                style={{ backgroundColor: `${tag.color}22`, color: tag.color }}
+                              >
+                                {tag.name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/cpos/crm/leads/${lead.id}`}
+                            className="rounded-lg border border-[#DCE2F2] bg-white px-2.5 py-1 text-xs font-semibold text-[#0D0D2B] hover:bg-[#F8FAFF]"
+                          >
+                            View 360°
+                          </Link>
+                          {nextStage ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => void handleMoveStage(lead, nextStage)}
+                            >
+                              Move → {CRM_STAGE_META[nextStage].label}
+                            </Button>
+                          ) : null}
+                          {lead.stage !== 'CLOSED' && lead.stage !== 'LOST' ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => {
+                                setLostLead(lead);
+                                setLostReason('');
+                              }}
+                            >
+                              Mark Lost
+                            </Button>
+                          ) : null}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
             );
           })}
         </div>

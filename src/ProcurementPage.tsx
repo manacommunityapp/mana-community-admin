@@ -28,11 +28,11 @@ import {
   DataTable,
   EmptyState,
   Input,
+  NotificationBanner,
   PageHeader,
-  Spinner,
-  StatCard,
   type DataTableColumn,
 } from '@manacommunityapp/ui-kit';
+import { MetricCard, ModuleTabs, SkeletonList } from './components/StitchUi';
 import { api } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
@@ -297,28 +297,69 @@ export default function ProcurementPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5 lg:gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader
-          title="Mana Procurement Hub"
-          description="B2B supplier marketplace, RFQs, BulkBuy demand pooling, reverse auctions, closed-loop GRNs & invoices, and MSME finance."
+          title="Procurement hub"
+          description="Manage RFQs, BulkBuy demand pooling, reverse auctions, purchase orders, goods receipts, and MSME vendor finance."
         />
         <Button size="sm" variant="outline" onClick={() => void loadAll()} disabled={loading || busy}>Refresh</Button>
       </div>
 
-      {error ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
-      {notice ? <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
+      {notice ? <NotificationBanner variant="success" onDismiss={() => setNotice('')}>{notice}</NotificationBanner> : null}
+
+      {/* Stitch 5-Stage Procurement Workflow Bar */}
+      <section aria-label="Procurement workflow stages" className="overflow-x-auto rounded-xl border border-[#DCE2F2] bg-white p-4">
+        <ol className="flex min-w-[680px] items-center justify-between gap-4">
+          {([
+            { step: 1, label: 'RFQs', meta: `${rfqs.length} total`, targetTab: 'rfqs' as Tab, active: tab === 'rfqs' },
+            { step: 2, label: 'Quotes & Auctions', meta: `${auctions.length} open`, targetTab: 'auctions' as Tab, active: tab === 'auctions' || tab === 'bulkbuy' },
+            { step: 3, label: 'Purchase Orders', meta: `${pos.length} issued`, targetTab: 'orders' as Tab, active: tab === 'orders' },
+            { step: 4, label: 'Suppliers', meta: `${suppliers.length} active`, targetTab: 'suppliers' as Tab, active: tab === 'suppliers' },
+            { step: 5, label: 'Calendar & Finance', meta: `${calendar.length} plans`, targetTab: 'calendar' as Tab, active: tab === 'calendar' || tab === 'finance' },
+          ]).map((stage, idx, arr) => (
+            <li key={stage.step} className="flex flex-1 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setTab(stage.targetTab)}
+                className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-85"
+              >
+                <span
+                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ${
+                    stage.active
+                      ? 'bg-[#4F46E5] text-white'
+                      : 'bg-[#E8EDF8] text-[#0D0D2B]'
+                  }`}
+                >
+                  {stage.step}
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#0D0D2B]">{stage.label}</p>
+                  <p className="text-xs text-[#5B6084] tabular-nums">{stage.meta}</p>
+                </div>
+              </button>
+              {idx < arr.length - 1 ? (
+                <span className="material-symbols-outlined ml-auto text-[18px] text-[#5B6084]" aria-hidden="true">
+                  chevron_right
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active RFQs" value={countOf(problems, stats?.activeRFQs ?? 0, 'the summary')} />
-        <StatCard label="Purchase Orders" value={countOf(problems, stats?.totalPOs ?? pos.length, 'the summary')} />
-        <StatCard label="Verified Suppliers" value={countOf(problems, stats?.activeSuppliers ?? suppliers.length, 'the summary')} />
-        <StatCard label="Tracked Savings" value={countOf(problems, fmt(savings?.totalSavings ?? stats?.totalSavings), 'savings')} />
+        <MetricCard label="Active RFQs" value={countOf(problems, stats?.activeRFQs ?? 0, 'the summary')} icon="description" iconTone="primary" />
+        <MetricCard label="Purchase orders" value={countOf(problems, stats?.totalPOs ?? pos.length, 'the summary')} icon="shopping_cart" iconTone="info" />
+        <MetricCard label="Verified suppliers" value={countOf(problems, stats?.activeSuppliers ?? suppliers.length, 'the summary')} icon="storefront" iconTone="primary" />
+        <MetricCard label="Tracked savings" value={countOf(problems, fmt(savings?.totalSavings ?? stats?.totalSavings), 'savings')} icon="savings" iconTone="success" metaTone="success" />
       </div>
 
-      <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Procurement sections">
-        {([
+      <ModuleTabs
+        label="Procurement sections"
+        items={([
           ['rfqs', 'RFQs & Mana Buddy'],
           ['bulkbuy', `BulkBuy (${campaigns.length})`],
           ['auctions', `Reverse Auctions (${auctions.length})`],
@@ -326,15 +367,15 @@ export default function ProcurementPage() {
           ['suppliers', `Suppliers (${suppliers.length})`],
           ['calendar', 'Calendar, Reorder & Savings'],
           ['finance', 'MSME Finance Connect'],
-        ] as [Tab, string][]).map(([key, label]) => (
-          <Button key={key} size="sm" variant={tab === key ? 'primary' : 'outline'} onClick={() => setTab(key)}>
-            {label}
-          </Button>
-        ))}
-      </nav>
+        ] as [Tab, string][]).map(([key, label]) => ({
+          label,
+          active: tab === key,
+          onClick: () => setTab(key),
+        }))}
+      />
 
       {loading ? (
-        <div className="grid min-h-40 place-items-center"><Spinner label="Loading procurement hub" /></div>
+        <SkeletonList rows={5} label="Loading procurement hub" />
       ) : tab === 'rfqs' ? (
         <div className="space-y-5">
           <Card><CardContent className="space-y-3 p-5">
@@ -648,9 +689,9 @@ export default function ProcurementPage() {
       ) : tab === 'calendar' ? (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard label="Total Savings" value={countOf(problems, fmt(savings?.totalSavings), 'savings')} />
-            <StatCard label="Total Spend" value={countOf(problems, fmt(savings?.totalSpend), 'savings')} />
-            <StatCard label="Savings Rate" value={countOf(problems, `${savings?.savingsRate ?? 0}%`, 'savings')} />
+            <MetricCard label="Total savings" value={countOf(problems, fmt(savings?.totalSavings), 'savings')} icon="savings" iconTone="success" />
+            <MetricCard label="Total spend" value={countOf(problems, fmt(savings?.totalSpend), 'savings')} icon="payments" iconTone="info" />
+            <MetricCard label="Savings rate" value={countOf(problems, `${savings?.savingsRate ?? 0}%`, 'savings')} icon="percent" iconTone="primary" />
           </div>
 
           <Card><CardContent className="space-y-3 p-5">

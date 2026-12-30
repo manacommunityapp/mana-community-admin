@@ -176,7 +176,7 @@ export default function CrmLeadsPage() {
       header: 'Lead',
       cell: (row) => (
         <div>
-          <Link to={`/cpos/crm/leads/${row.id}`} className="font-semibold text-emerald-800 hover:underline">
+          <Link to={`/cpos/crm/leads/${row.id}`} className="font-semibold text-[#4F46E5] hover:underline">
             {row.leadName}
           </Link>
           <div className="text-xs text-slate-500">
@@ -394,7 +394,7 @@ export default function CrmLeadsPage() {
               accept=".csv,text/csv"
               aria-label="CSV file"
               onChange={(e) => void handleCsvImport(e)}
-              className="block w-full text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100"
+              className="block w-full text-sm text-[#5B6084] file:mr-4 file:rounded-lg file:border-0 file:bg-[#EEF2FF] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#4F46E5] hover:file:bg-[#E0E7FF]"
             />
           </FormField>
 

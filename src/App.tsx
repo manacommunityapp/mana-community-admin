@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
+import { AuthPanel, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api, onUnauthorized } from './lib/api';
 import { closedPageText } from './lib/moduleAccess';
+import { AdminShell, type AdminNavGroup } from './components/AdminShell';
+import OverviewDashboard, { type OverviewShortcut } from './OverviewDashboard';
 import MembersPage from './MembersPage';
 import AccessControlPage from './AccessControlPage';
 import EventsPage from './EventsPage';
@@ -71,6 +73,35 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 }
 
+function AccessDeniedState({
+  title,
+  description,
+  extra,
+}: {
+  title: string;
+  description: string;
+  extra?: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-xl border border-[#DCE2F2] bg-white p-8 text-center">
+      <span className="material-symbols-outlined text-[40px] text-[#DC2626]" aria-hidden="true">
+        lock
+      </span>
+      <div className="space-y-1">
+        <h1 className="font-headline text-lg font-semibold text-[#0D0D2B]">{title}</h1>
+        <p className="text-sm text-[#5B6084]">{description}</p>
+      </div>
+      {extra}
+      <Link
+        to="/"
+        className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[#4F46E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338CA]"
+      >
+        Return to overview
+      </Link>
+    </div>
+  );
+}
+
 function MembersRouteGate({ user }: { user: StoredUser }) {
   return (
     <PortalAccessProvider
@@ -78,12 +109,13 @@ function MembersRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={membersAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying member directory access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Member directory unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Member directory unavailable" description={closedPageText(decision)} />}
     >
       <MembersPage communityId={user.communityId!} />
     </PortalAccessProvider>
   );
 }
+
 function EventsRouteGate({ user }: { user: StoredUser }) {
   const canManage = hasAnyRole(user.role, user.roles, ['ADMIN', 'COMMUNITY_ADMIN', 'EVENT_ADMIN', 'EVENTS_ADMIN', 'SUPER_ADMIN'])
     || (user.permissions?.some((permission) => ['Create Event', 'Create/Edit Event Schedule', 'Manage Event Dashboard'].includes(permission)) ?? false);
@@ -93,7 +125,7 @@ function EventsRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={eventsAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying event schedule access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Events unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Events unavailable" description={closedPageText(decision)} />}
     >
       <EventsPage canManage={canManage} />
     </PortalAccessProvider>
@@ -112,7 +144,7 @@ function FacilitiesRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={facilitiesAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying facilities access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facilities unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Facilities unavailable" description={closedPageText(decision)} />}
     >
       <FacilitiesPage rights={rights} />
     </PortalAccessProvider>
@@ -120,15 +152,17 @@ function FacilitiesRouteGate({ user }: { user: StoredUser }) {
 }
 
 function BookingApprovalsRouteGate({ user }: { user: StoredUser }) {
-  return <PortalAccessProvider
-    portal="community-admin"
-    subject={user}
-    rule={bookingApprovalsRule}
-    fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying booking access" /></div>}
-    denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Facility bookings unavailable" description={closedPageText(decision)} /></CardContent></Card>}
-  >
-    <BookingApprovalsPage canApprove={user.permissions?.includes('Approve Bookings') ?? false} />
-  </PortalAccessProvider>;
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={bookingApprovalsRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying booking access" /></div>}
+      denied={(decision) => <AccessDeniedState title="Facility bookings unavailable" description={closedPageText(decision)} />}
+    >
+      <BookingApprovalsPage canApprove={user.permissions?.includes('Approve Bookings') ?? false} />
+    </PortalAccessProvider>
+  );
 }
 
 function ComplaintsRouteGate({ user }: { user: StoredUser }) {
@@ -138,7 +172,7 @@ function ComplaintsRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={complaintsAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying complaints access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Complaints unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Complaints unavailable" description={closedPageText(decision)} />}
     >
       <ComplaintsPage userId={Number(user.userId)} />
     </PortalAccessProvider>
@@ -152,7 +186,7 @@ function FinanceRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={financeAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying finance access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Finance unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Finance unavailable" description={closedPageText(decision)} />}
     >
       <FinancePage />
     </PortalAccessProvider>
@@ -166,14 +200,21 @@ function managesDues(user: StoredUser) { return hasAnyRole(user.role, user.roles
 function managesParking(user: StoredUser) { return hasAnyRole(user.role, user.roles, PARKING_ROLES) || (user.permissions?.includes('Manage Parking') ?? false); }
 
 function SocietyDuesRouteGate({ user }: { user: StoredUser }) {
-  if (!managesDues(user)) return <Card><CardContent className="p-6"><PageHeader title="Society dues unavailable" description="Only administrators and finance staff can open the bills of the whole community." /></CardContent></Card>;
+  if (!managesDues(user)) {
+    return (
+      <AccessDeniedState
+        title="Society dues unavailable"
+        description="Only administrators and finance staff can open the bills of the whole community."
+      />
+    );
+  }
   return (
     <PortalAccessProvider
       portal="community-admin"
       subject={user}
       rule={financeAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying finance access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Society dues unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Society dues unavailable" description={closedPageText(decision)} />}
     >
       <SocietyDuesPage />
     </PortalAccessProvider>
@@ -187,7 +228,7 @@ function ReportsRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={reportsAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying reports access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Reports unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Reports unavailable" description={closedPageText(decision)} />}
     >
       <ReportsPage />
     </PortalAccessProvider>
@@ -201,7 +242,7 @@ function ProcurementRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={membersAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying procurement hub access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Procurement Hub unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Procurement Hub unavailable" description={closedPageText(decision)} />}
     >
       <ProcurementPage />
     </PortalAccessProvider>
@@ -215,7 +256,7 @@ function CrmRouteGate({ user, children }: { user: StoredUser; children: React.Re
       subject={user}
       rule={membersAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying CPOS CRM access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="CPOS CRM unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="CPOS CRM unavailable" description={closedPageText(decision)} />}
     >
       {children}
     </PortalAccessProvider>
@@ -229,7 +270,7 @@ function AcademyRouteGate({ user }: { user: StoredUser }) {
       subject={user}
       rule={academyAccessRule}
       fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying Community Academy governance access" /></div>}
-      denied={(decision) => <Card><CardContent className="p-6"><PageHeader title="Community Academy unavailable" description={closedPageText(decision)} /></CardContent></Card>}
+      denied={(decision) => <AccessDeniedState title="Community Academy unavailable" description={closedPageText(decision)} />}
     >
       <AcademyGovernancePage />
     </PortalAccessProvider>
@@ -240,6 +281,8 @@ function AcademyRouteGate({ user }: { user: StoredUser }) {
 function managesRoles(user: StoredUser): boolean {
   return hasAnyRole(user.role, user.roles, ['ADMIN', 'COMMUNITY_ADMIN']) && !hasAnyRole(user.role, user.roles, ['SUPER_ADMIN']);
 }
+
+type GatedNavItem = { id: string; label: string; href: string; icon: string; rule?: PortalAccessRule };
 
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
@@ -253,110 +296,174 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
           : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/event-budgets' ? 'event-budgets' : location.pathname === '/tournament-budgets' ? 'tournament-budgets' : location.pathname === '/brs' ? 'brs' : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/email-gallery' ? 'email-gallery' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/society-dues' ? 'society-dues' : location.pathname === '/parking-slots' ? 'parking-slots' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+
   const subject: AccessSubject = user;
   const canOpen = (rule: PortalAccessRule) => evaluatePortalAccess('community-admin', subject, rule).allowed;
-  const navGroups = [
-    { id: 'workspace', title: 'Workspace', items: [{ id: 'overview', label: 'Overview', href: '/' }] },
-    { id: 'community-admin', title: 'Community administration', items: ([
-      { id: 'analytics', label: 'Analytics', href: '/analytics' },
-      { id: 'members', label: 'Members', href: '/members', rule: membersAccessRule },
-      ...(managesRoles(user) ? [{ id: 'access-control', label: 'Roles & permissions', href: '/access-control' }] : []),
-      { id: 'access-moderation', label: 'Approvals, Roles & Bulk', href: '/access-moderation' },
-      { id: 'notices', label: 'Announcements', href: '/notices' },
-      { id: 'governance', label: 'Governance & Voting', href: '/governance' },
-      { id: 'governance-ext', label: 'Elections, Bylaws & Polls', href: '/governance-ext' },
-      { id: 'kyc', label: 'KYC Review', href: '/kyc' },
-      { id: 'finance', label: 'Finance', href: '/finance', rule: financeAccessRule },
-      ...(managesDues(user) ? [{ id: 'society-dues', label: 'Society dues', href: '/society-dues', rule: financeAccessRule }] : []),
-      { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp' },
-      { id: 'brs', label: 'Bank Recon (BRS)', href: '/brs', rule: financeAccessRule },
-      { id: 'maintenance', label: 'Assets, DG, Water & AMC', href: '/maintenance' },
-      { id: 'inventory', label: 'Inventory', href: '/inventory', rule: membersAccessRule },
-      { id: 'events', label: 'Events', href: '/events', rule: eventsAccessRule },
-      { id: 'event-admin', label: 'Event Venues & Tasks', href: '/event-admin' },
-      { id: 'event-budgets', label: 'Event Budgets', href: '/event-budgets', rule: eventsAccessRule },
-      { id: 'tournament-budgets', label: 'Tournament Budgets', href: '/tournament-budgets', rule: eventsAccessRule },
-      { id: 'email-gallery', label: 'Email Templates', href: '/email-gallery', rule: membersAccessRule },
-      { id: 'facilities', label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
-      { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
-      ...(managesParking(user) ? [{ id: 'parking-slots', label: 'Parking slots', href: '/parking-slots' }] : []),
-      { id: 'complaints', label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
-      { id: 'reports', label: 'Reports', href: '/reports', rule: reportsAccessRule },
-      { id: 'workforce', label: 'Staff & Workforce', href: '/workforce' },
-      { id: 'procurement', label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
-      { id: 'academy', label: 'Community Academy', href: '/academy', rule: academyAccessRule },
-      { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
-      { id: 'cpos-properties', label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
-      { id: 'enterprise-ops', label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
-      { id: 'wellness-basket', label: 'Wellness Basket', href: '/wellness-basket' },
-    ] as { id: string; label: string; href: string; rule?: PortalAccessRule }[]).filter((item) => !item.rule || canOpen(item.rule)) },
-  ];
-  const shortcuts = [
-    { label: 'Analytics', href: '/analytics', rule: communityAdminRule },
-    { label: 'Members', href: '/members', rule: membersAccessRule },
-    { label: 'Announcements', href: '/notices', rule: communityAdminRule },
-    { label: 'Governance & Voting', href: '/governance', rule: communityAdminRule },
-    { label: 'KYC Review', href: '/kyc', rule: membersAccessRule },
-    { label: 'Events', href: '/events', rule: eventsAccessRule },
-    { label: 'Facilities', href: '/facilities', rule: facilitiesAccessRule },
-    { label: 'Facility bookings', href: '/facility-bookings', rule: bookingApprovalsRule },
-    { label: 'Complaints', href: '/complaints', rule: complaintsAccessRule },
-    { label: 'Finance', href: '/finance', rule: financeAccessRule },
-    ...(managesDues(user) ? [{ label: 'Society dues', href: '/society-dues', rule: financeAccessRule }] : []),
-    { label: 'Reports', href: '/reports', rule: reportsAccessRule },
-    { label: 'Staff & Workforce', href: '/workforce', rule: membersAccessRule },
-    { label: 'Procurement Hub', href: '/procurement', rule: membersAccessRule },
-    { label: 'Community Academy', href: '/academy', rule: academyAccessRule },
-    { label: 'Property CRM', href: '/cpos/crm', rule: membersAccessRule },
-    { label: 'CPOS Properties & Leases', href: '/cpos/properties', rule: membersAccessRule },
-    { label: 'IoT, AdTech & Accounting', href: '/enterprise-ops', rule: membersAccessRule },
-    { label: 'Wellness Basket', href: '/wellness-basket', rule: communityAdminRule },
-  ].filter((item) => canOpen(item.rule));
+  const filterItems = (items: GatedNavItem[]) =>
+    items.filter((item) => !item.rule || canOpen(item.rule)).map(({ rule: _rule, ...item }) => item);
+
+  const navGroups: AdminNavGroup[] = [
+    {
+      id: 'workspace',
+      title: 'Workspace',
+      defaultOpen: true,
+      items: filterItems([
+        { id: 'overview', label: 'Overview', href: '/', icon: 'dashboard' },
+        { id: 'analytics', label: 'Analytics', href: '/analytics', icon: 'analytics' },
+      ]),
+    },
+    {
+      id: 'community-admin',
+      title: 'Community administration',
+      defaultOpen: true,
+      items: filterItems([
+        { id: 'members', label: 'Members', href: '/members', icon: 'group', rule: membersAccessRule },
+        ...(managesRoles(user) ? [{ id: 'access-control', label: 'Roles & permissions', href: '/access-control', icon: 'admin_panel_settings' }] : []),
+        { id: 'access-moderation', label: 'Approvals & moderation', href: '/access-moderation', icon: 'how_to_reg' },
+        { id: 'notices', label: 'Announcements', href: '/notices', icon: 'campaign' },
+        { id: 'governance', label: 'Governance & voting', href: '/governance', icon: 'how_to_vote' },
+        { id: 'governance-ext', label: 'Elections, bylaws & polls', href: '/governance-ext', icon: 'ballot' },
+        { id: 'kyc', label: 'KYC review', href: '/kyc', icon: 'verified_user' },
+      ]),
+    },
+    {
+      id: 'events-facilities',
+      title: 'Events & facilities',
+      items: filterItems([
+        { id: 'events', label: 'Events', href: '/events', icon: 'event', rule: eventsAccessRule },
+        { id: 'event-admin', label: 'Event venues & tasks', href: '/event-admin', icon: 'stadium' },
+        { id: 'event-budgets', label: 'Event budgets', href: '/event-budgets', icon: 'request_quote', rule: eventsAccessRule },
+        { id: 'tournament-budgets', label: 'Tournament budgets', href: '/tournament-budgets', icon: 'emoji_events', rule: eventsAccessRule },
+        { id: 'facilities', label: 'Facilities', href: '/facilities', icon: 'meeting_room', rule: facilitiesAccessRule },
+        { id: 'facility-bookings', label: 'Facility bookings', href: '/facility-bookings', icon: 'calendar_month', rule: bookingApprovalsRule },
+        ...(managesParking(user) ? [{ id: 'parking-slots', label: 'Parking slots', href: '/parking-slots', icon: 'local_parking' }] : []),
+      ]),
+    },
+    {
+      id: 'helpdesk-workforce',
+      title: 'Helpdesk & workforce',
+      items: filterItems([
+        { id: 'complaints', label: 'Complaints', href: '/complaints', icon: 'support_agent', rule: complaintsAccessRule },
+        { id: 'workforce', label: 'Staff & workforce', href: '/workforce', icon: 'badge' },
+      ]),
+    },
+    {
+      id: 'finance-ops',
+      title: 'Finance & operations',
+      items: filterItems([
+        { id: 'finance', label: 'Finance dashboard', href: '/finance', icon: 'account_balance', rule: financeAccessRule },
+        ...(managesDues(user) ? [{ id: 'society-dues', label: 'Society dues', href: '/society-dues', icon: 'receipt_long', rule: financeAccessRule }] : []),
+        { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp', icon: 'account_balance_wallet' },
+        { id: 'brs', label: 'Bank recon (BRS)', href: '/brs', icon: 'sync_alt', rule: financeAccessRule },
+        { id: 'reports', label: 'Reports', href: '/reports', icon: 'summarize', rule: reportsAccessRule },
+        { id: 'procurement', label: 'Procurement hub', href: '/procurement', icon: 'shopping_cart', rule: membersAccessRule },
+        { id: 'maintenance', label: 'Maintenance & AMC', href: '/maintenance', icon: 'build' },
+        { id: 'inventory', label: 'Inventory', href: '/inventory', icon: 'inventory_2', rule: membersAccessRule },
+        { id: 'email-gallery', label: 'Email templates', href: '/email-gallery', icon: 'mail', rule: membersAccessRule },
+      ]),
+    },
+    {
+      id: 'property-enterprise',
+      title: 'Property & enterprise',
+      items: filterItems([
+        { id: 'cpos-crm', label: 'Property CRM', href: '/cpos/crm', icon: 'real_estate_agent', rule: membersAccessRule },
+        { id: 'cpos-properties', label: 'CPOS properties & leases', href: '/cpos/properties', icon: 'domain', rule: membersAccessRule },
+        { id: 'enterprise-ops', label: 'IoT, AdTech & accounting', href: '/enterprise-ops', icon: 'hub', rule: membersAccessRule },
+      ]),
+    },
+    {
+      id: 'other-services',
+      title: 'Other services',
+      items: filterItems([
+        { id: 'academy', label: 'Community Academy', href: '/academy', icon: 'school', rule: academyAccessRule },
+        { id: 'wellness-basket', label: 'Wellness Basket', href: '/wellness-basket', icon: 'spa' },
+      ]),
+    },
+  ].filter((group) => group.items.length > 0);
+
+  const shortcuts: OverviewShortcut[] = ([
+    { label: 'Members & KYC review', href: '/members', description: 'Manage resident profiles, tenant onboarding, and directory search.', rule: membersAccessRule },
+    { label: 'Complaints queue', href: '/complaints', description: 'Triage open tickets, monitor SLA deadlines, and reply to residents.', rule: complaintsAccessRule },
+    { label: 'Facility bookings', href: '/facility-bookings', description: 'Review pending reservations for clubhouse halls, suites, and courts.', rule: bookingApprovalsRule },
+    { label: 'Finance & reports', href: '/finance', description: 'Track receivables aging, billing runs, BRS reconciliation, and expenditure.', rule: financeAccessRule },
+    { label: 'Procurement hub', href: '/procurement', description: 'Compare vendor quotes, issue purchase orders, and verify goods receipts.', rule: membersAccessRule },
+    { label: 'Property CRM pipeline', href: '/cpos/crm', description: 'Follow up on buyer and tenant leads, site visits, and broker approvals.', rule: membersAccessRule },
+    { label: 'Announcements', href: '/notices', description: 'Publish circulars, statutory notices, and pinned community broadcasts.', rule: communityAdminRule },
+    { label: 'Governance & voting', href: '/governance', description: 'Coordinate RWA proposals, AGM meetings, elections, and resident polls.', rule: communityAdminRule },
+    { label: 'Maintenance & AMC', href: '/maintenance', description: 'Monitor DG sets, water tanks, preventive asset checks, and vendor AMCs.', rule: communityAdminRule },
+    { label: 'Society dues', href: '/society-dues', description: 'Generate monthly maintenance bills and record society dues payments.', rule: financeAccessRule },
+    { label: 'Events', href: '/events', description: 'Publish community events, schedules, capacities, and registrations.', rule: eventsAccessRule },
+    { label: 'Staff & workforce', href: '/workforce', description: 'Manage estate personnel, shifts, attendance, and vendor rosters.', rule: membersAccessRule },
+  ] as (OverviewShortcut & { rule: PortalAccessRule })[])
+    .filter((item) => canOpen(item.rule))
+    .map(({ rule: _rule, ...rest }) => rest);
+
+  const communityLabel = user.communityName || `Community #${user.communityId}`;
+  const roleLabel = user.role || 'Community Admin';
+  const enabledModulesCount = user.enabledModules?.length ?? navGroups.reduce((acc, g) => acc + g.items.length, 0);
 
   return (
     <PortalAccessProvider
       portal="community-admin"
       subject={subject}
       rule={communityAdminRule}
-      fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying community administrator access" /></main>}
-      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Community admin workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
+      fallback={
+        <main className="grid min-h-screen place-items-center bg-[#F8FAFF] p-6">
+          <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-[#DCE2F2] bg-white p-8">
+            <div className="h-6 w-2/3 animate-pulse rounded bg-[#DCE2F2]" />
+            <div className="h-4 w-full animate-pulse rounded bg-[#E8EDF8]" />
+            <div className="h-10 w-full animate-pulse rounded bg-[#E8EDF8]" />
+            <p className="text-center text-xs text-[#5B6084]">Verifying community administrator permissions…</p>
+          </div>
+        </main>
+      }
+      denied={(decision) => (
+        <main className="mx-auto grid min-h-screen max-w-xl place-items-center bg-[#F8FAFF] p-6">
+          <div className="flex w-full flex-col items-center gap-4 rounded-xl border border-[#DCE2F2] bg-white p-8 text-center">
+            <span className="material-symbols-outlined text-[40px] text-[#DC2626]" aria-hidden="true">
+              lock
+            </span>
+            <PageHeader title="Community admin workspace unavailable" description={decision.message} />
+            {decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}
+            <Button variant="outline" onClick={onLogout} disabled={busy}>
+              Sign out
+            </Button>
+          </div>
+        </main>
+      )}
     >
-      <AppShell
-        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
-        portalName="Community Admin"
-        sidebarVariant="brand"
-        activeItemId={activeItemId}
+      <AdminShell
+        communityLabel={communityLabel}
+        roleScopeLabel={`Role scope: ${roleLabel} (${enabledModulesCount} active)`}
         navGroups={navGroups}
-        onNavigate={(item) => { if (item.href) navigate(item.href); }}
-        headerActions={<Badge variant="success">{user.communityName || 'Community #' + user.communityId}</Badge>}
+        activeItemId={activeItemId}
+        onNavigate={(href) => navigate(href)}
         userMenu={
           <UserProfileMenu
             name={user.fullName || user.email || String(user.userId)}
             email={user.email}
-            roleLabel={user.role || 'Community Admin'}
-            contextLabel={user.communityName || 'Community #' + user.communityId}
+            roleLabel={roleLabel}
+            contextLabel={communityLabel}
             onLogout={onLogout}
             busy={busy}
           />
         }
       >
         <Routes>
-          <Route path="/" element={(
-            <div className="space-y-6">
-              <PageHeader title="Community administration" description="Your administrator workspace is scoped to the selected community." />
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Workspace" value="Community Admin" />
-                <StatCard label="Community" value={user.communityName || '#' + user.communityId} />
-                <StatCard label="Account" value={user.status || 'Active'} />
-                <StatCard label="Access" value="Verified" />
-              </div>
-              <Card><CardContent className="space-y-2 p-6">
-                <h2 className="font-semibold">Community workflows</h2>
-                <p className="text-sm text-slate-600">Open the directories and work queues available to your account in this community. Finance and reports require their own module and account permissions.</p>
-                {shortcuts.length ? <nav aria-label="Community administration shortcuts" className="grid gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3">{shortcuts.map((item) => <a key={item.href} href={item.href} className="rounded-lg border border-slate-200 p-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50">{item.label}</a>)}</nav> : <p className="pt-3 text-sm text-slate-600">No workflows are currently available. Ask your community administrator to review your permissions and enabled modules.</p>}
-              </CardContent></Card>
-            </div>
-          )} />
+          <Route
+            path="/"
+            element={
+              <OverviewDashboard
+                user={user}
+                canMembers={canOpen(membersAccessRule)}
+                canComplaints={canOpen(complaintsAccessRule)}
+                canBookings={canOpen(bookingApprovalsRule)}
+                canFinance={canOpen(financeAccessRule)}
+                canReports={canOpen(reportsAccessRule)}
+                shortcuts={shortcuts}
+              />
+            }
+          />
           <Route path="/members" element={<MembersRouteGate user={user} />} />
           {managesRoles(user) ? <Route path="/access-control" element={<AccessControlPage />} /> : null}
           <Route path="/access-moderation" element={<CommunityAccessModerationPage />} />
@@ -374,9 +481,19 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/facility-bookings" element={<BookingApprovalsRouteGate user={user} />} />
           <Route path="/complaints" element={<ComplaintsRouteGate user={user} />} />
           <Route path="/society-dues" element={<SocietyDuesRouteGate user={user} />} />
-          <Route path="/parking-slots" element={managesParking(user)
-            ? <ParkingSlotsPage communityId={user.communityId!} />
-            : <Card><CardContent className="p-6"><PageHeader title="Parking slots unavailable" description="Your account does not have permission to manage parking. Ask an administrator for access." /></CardContent></Card>} />
+          <Route
+            path="/parking-slots"
+            element={
+              managesParking(user) ? (
+                <ParkingSlotsPage communityId={user.communityId!} />
+              ) : (
+                <AccessDeniedState
+                  title="Parking slots unavailable"
+                  description="Your account does not have permission to manage parking. Ask an administrator for access."
+                />
+              )
+            }
+          />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
           <Route path="/finance-erp" element={<CommunityFinanceErpPage canManageBillingRuns={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
           <Route path="/maintenance" element={<CommunityMaintenancePage />} />
@@ -412,8 +529,21 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </AppShell>
+      </AdminShell>
     </PortalAccessProvider>
+  );
+}
+
+function AuthHeader() {
+  return (
+    <header className="flex h-16 items-center justify-between border-b border-[#DCE2F2] bg-white px-4 lg:px-6">
+      <div className="flex items-center gap-2.5">
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#4F46E5] font-headline text-base font-bold text-white">
+          M
+        </span>
+        <span className="font-headline text-base font-semibold text-[#0D0D2B]">Mana Community Admin</span>
+      </div>
+    </header>
   );
 }
 
@@ -421,8 +551,6 @@ export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionStatusRef = useRef<Session['status']>('loading');
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
   const [selectedCommunity, setSelectedCommunity] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -469,21 +597,6 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await auth.login({ identifier: identifier.trim(), password });
-      setPassword('');
-      await establishSession(await auth.getMe());
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleCommunitySelect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedCommunity) return;
@@ -507,35 +620,150 @@ export default function App() {
     setBusy(false);
   }
 
-  if (session.status === 'loading') return <main className="grid min-h-screen place-items-center"><Spinner label="Checking your Mana session" /></main>;
-
-  if (session.status === 'error') return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not verify your session" description={session.message} /><Button onClick={() => window.location.reload()}>Try again</Button></CardContent></Card></main>;
-
-  if (session.status === 'signed-out') {
+  if (session.status === 'loading') {
     return (
-      <AuthPanel
-        title="Sign in to Mana"
-        description="Use your Mana account to open the community administrator workspace."
-        auth={auth}
-        notice={sessionNotice || undefined}
-        onAuthenticated={async () => {
-          setSessionNotice('');
-          await establishSession(await auth.getMe());
-        }}
-      />
+      <div className="flex min-h-screen flex-col bg-[#F8FAFF]">
+        <AuthHeader />
+        <main className="flex flex-1 items-center justify-center p-6">
+          <div aria-busy="true" className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-[#DCE2F2] bg-white p-8">
+            <div className="h-6 w-2/3 animate-pulse rounded bg-[#DCE2F2]" />
+            <div className="h-4 w-full animate-pulse rounded bg-[#E8EDF8]" />
+            <div className="h-10 w-full animate-pulse rounded bg-[#E8EDF8]" />
+            <p className="text-center text-xs text-[#5B6084]">Checking your Mana session…</p>
+          </div>
+        </main>
+      </div>
     );
   }
 
-  if (session.status === 'community-choice') return <main className="mx-auto grid min-h-screen max-w-md place-items-center p-6"><Card className="w-full"><CardContent className="space-y-5 p-6">
-    <PageHeader title="Choose a community" description="Your account has access to more than one community workspace." />
-    <form className="space-y-4" onSubmit={handleCommunitySelect}>
-      <label className="block space-y-1.5 text-sm font-medium">Community<select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={selectedCommunity} onChange={(event) => setSelectedCommunity(event.target.value)}>{session.communities.map((community) => <option key={community.communityId} value={community.communityId}>{community.communityName || 'Community ' + community.communityId}</option>)}</select></label>
-      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
-      <Button type="submit" disabled={busy}>{busy ? 'Opening…' : 'Open community'}</Button>
-    </form>
-  </CardContent></Card></main>;
+  if (session.status === 'error') {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F8FAFF]">
+        <AuthHeader />
+        <main className="flex flex-1 items-center justify-center p-6">
+          <section className="flex w-full max-w-md flex-col items-center gap-4 rounded-xl border border-[#DC2626] bg-white p-8 text-center">
+            <span className="material-symbols-outlined text-[40px] text-[#DC2626]" aria-hidden="true">
+              wifi_off
+            </span>
+            <h1 className="font-headline text-lg font-semibold text-[#0D0D2B]">Session check failed</h1>
+            <p className="text-sm text-[#5B6084]">{session.message}</p>
+            <Button onClick={() => window.location.reload()}>Retry connection</Button>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
-  if (session.status === 'unassigned') return <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="No community workspace found" description={'Signed in as ' + (session.user.fullName || session.user.email || session.user.userId) + '. Ask a community administrator to add this account, then try again.'} /><Button variant="outline" onClick={handleLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>;
+  if (session.status === 'signed-out') {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F8FAFF]">
+        <AuthHeader />
+        <div className="flex-1">
+          <AuthPanel
+            title="Sign in to Mana Admin"
+            description="Use your community staff credentials to open your assigned workspace."
+            auth={auth}
+            notice={sessionNotice || undefined}
+            onAuthenticated={async () => {
+              setSessionNotice('');
+              await establishSession(await auth.getMe());
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (session.status === 'community-choice') {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F8FAFF]">
+        <AuthHeader />
+        <main className="flex flex-1 items-center justify-center p-6">
+          <Card className="w-full max-w-lg rounded-xl border-[#DCE2F2] shadow-none">
+            <CardContent className="space-y-5 p-6 lg:p-8">
+              <div className="space-y-1">
+                <h1 className="font-headline text-lg font-semibold text-[#0D0D2B]">Choose community workspace</h1>
+                <p className="text-sm text-[#5B6084]">
+                  Signed in as {session.user.fullName || session.user.email || session.user.userId} · Select a residential community to manage.
+                </p>
+              </div>
+              <form className="space-y-4" onSubmit={handleCommunitySelect}>
+                <div className="flex flex-col gap-2" role="radiogroup" aria-label="Available communities">
+                  {session.communities.map((community) => {
+                    const idStr = String(community.communityId);
+                    const isSelected = selectedCommunity === idStr;
+                    return (
+                      <label
+                        key={community.communityId}
+                        className={`flex cursor-pointer items-center justify-between rounded-lg border p-4 transition-colors ${
+                          isSelected
+                            ? 'border-[#4F46E5] bg-[#EEF2FF]/60'
+                            : 'border-[#DCE2F2] bg-white hover:border-[#4F46E5]/60 hover:bg-[#F8FAFF]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="communityId"
+                            value={idStr}
+                            checked={isSelected}
+                            onChange={() => setSelectedCommunity(idStr)}
+                            className="h-4 w-4 text-[#4F46E5] focus:ring-[#4F46E5]"
+                          />
+                          <div>
+                            <p className="text-sm font-semibold text-[#0D0D2B]">
+                              {community.communityName || `Community ${community.communityId}`}
+                            </p>
+                            <p className="text-xs text-[#5B6084]">
+                              ID #{community.communityId}{community.roles?.length ? ` · ${community.roles.join(', ')}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="material-symbols-outlined text-[18px] text-[#4F46E5]" aria-hidden="true">
+                          arrow_forward
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <Button type="button" variant="outline" onClick={() => void handleLogout()} disabled={busy}>
+                    Switch account
+                  </Button>
+                  <Button type="submit" disabled={busy || !selectedCommunity}>
+                    {busy ? 'Opening…' : 'Open community'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  if (session.status === 'unassigned') {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#F8FAFF]">
+        <AuthHeader />
+        <main className="flex flex-1 items-center justify-center p-6">
+          <section className="flex w-full max-w-md flex-col items-center gap-4 rounded-xl border border-[#DCE2F2] bg-white p-8 text-center">
+            <span className="material-symbols-outlined text-[40px] text-[#B45309]" aria-hidden="true">
+              domain_disabled
+            </span>
+            <h1 className="font-headline text-lg font-semibold text-[#0D0D2B]">No community assigned</h1>
+            <p className="text-sm text-[#5B6084]">
+              Signed in as {session.user.fullName || session.user.email || session.user.userId}, but no residential community or role has been linked yet. Contact your Mana Super Admin.
+            </p>
+            <Button variant="outline" onClick={() => void handleLogout()} disabled={busy}>
+              Sign out
+            </Button>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return <BrowserRouter><AdminWorkspace user={session.user} onLogout={() => void handleLogout()} busy={busy} /></BrowserRouter>;
 }
