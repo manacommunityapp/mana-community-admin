@@ -41,7 +41,7 @@ export default function CommunityAccessModerationPage() {
   const [rolePresets, setRolePresets] = useState<PortalRecord[]>([]);
   const [settings, setSettings] = useState<PortalRecord>({});
   const [bulkJson, setBulkJson] = useState('[{"fullName":"Asha Rao","email":"asha@example.com","unitNumber":"A-101"}]');
-  const [visitorApprovalMode, setVisitorApprovalMode] = useState('RESIDENT_REQUIRED');
+  const [about, setAbout] = useState({ name: '', description: '', address: '' });
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -63,7 +63,8 @@ export default function CommunityAccessModerationPage() {
       if (res[2].status === 'fulfilled') setRolePresets(res[2].value);
       if (res[3].status === 'fulfilled') {
         setSettings(res[3].value);
-        if (res[3].value.visitorApprovalMode) setVisitorApprovalMode(String(res[3].value.visitorApprovalMode));
+        const saved = res[3].value;
+        setAbout({ name: String(saved.name ?? ''), description: String(saved.description ?? ''), address: String(saved.address ?? '') });
       }
     } finally {
       setLoading(false);
@@ -160,11 +161,13 @@ export default function CommunityAccessModerationPage() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Community Policy Settings</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Community details</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <p className="text-xs text-slate-500">Community Name: <strong>{textOf(settings, 'communityName', 'name')}</strong></p>
-              <Input value={visitorApprovalMode} onChange={(e) => setVisitorApprovalMode(e.target.value)} placeholder="Visitor Approval Mode" />
-              <Button disabled={busy || problems.failed.has('community settings')} onClick={() => void runAction('Community settings saved.', () => ext.updateCommunitySettings({ ...settings, visitorApprovalMode }))}>Save Settings</Button>
+              <p className="text-xs text-slate-500">Invite code: <strong>{textOf(settings, 'inviteCode')}</strong></p>
+              <Input aria-label="Community name" value={about.name} onChange={(e) => setAbout({ ...about, name: e.target.value })} placeholder="Community name" />
+              <Input aria-label="Address" value={about.address} onChange={(e) => setAbout({ ...about, address: e.target.value })} placeholder="Address" />
+              <Input aria-label="Description" value={about.description} onChange={(e) => setAbout({ ...about, description: e.target.value })} placeholder="Short description" />
+              <Button disabled={busy || !about.name.trim() || problems.failed.has('community settings')} onClick={() => void runAction('Community settings saved.', () => ext.updateCommunitySettings({ name: about.name.trim(), description: about.description.trim(), address: about.address.trim() }))}>Save Settings</Button>
             </CardContent>
           </Card>
         </div>

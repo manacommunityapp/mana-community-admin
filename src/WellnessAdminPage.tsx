@@ -6,7 +6,11 @@ import { api } from './lib/api';
 
 const eco = createEcosystemApi(api);
 
-export default function WellnessAdminPage({ canTriggerOrders = false }: { canTriggerOrders?: boolean }) {
+export default function WellnessAdminPage({ canTriggerOrders = false, canReviewSwaps = false, canManageClusters = false }: {
+  canTriggerOrders?: boolean;
+  canReviewSwaps?: boolean;
+  canManageClusters?: boolean;
+}) {
   const [swaps, setSwaps] = useState<WellnessSwapSummary[]>([]);
   const [clusters, setClusters] = useState<WellnessClusterSummary[]>([]);
   const [reasons, setReasons] = useState<Record<number, string>>({});
@@ -21,7 +25,7 @@ export default function WellnessAdminPage({ canTriggerOrders = false }: { canTri
     setError('');
     try {
       const [pending, cls] = await Promise.all([
-        eco.getPendingWellnessSwaps(),
+        canReviewSwaps ? eco.getPendingWellnessSwaps() : Promise.resolve([]),
         eco.getWellnessClusters(),
       ]);
       setSwaps(Array.isArray(pending) ? pending : []);
@@ -31,7 +35,7 @@ export default function WellnessAdminPage({ canTriggerOrders = false }: { canTri
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canReviewSwaps]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -133,9 +137,11 @@ export default function WellnessAdminPage({ canTriggerOrders = false }: { canTri
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant={cluster.status === 'ACTIVE' ? 'success' : 'warning'}>{cluster.status}</Badge>
-                      <Button size="sm" variant="outline" disabled={busyId === cluster.id} onClick={() => void toggleCluster(cluster)}>
-                        {cluster.status === 'ACTIVE' ? 'Set Pending' : 'Activate'}
-                      </Button>
+                      {canManageClusters ? (
+                        <Button size="sm" variant="outline" disabled={busyId === cluster.id} onClick={() => void toggleCluster(cluster)}>
+                          {cluster.status === 'ACTIVE' ? 'Set Pending' : 'Activate'}
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                 ))}
@@ -144,8 +150,10 @@ export default function WellnessAdminPage({ canTriggerOrders = false }: { canTri
           </CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Pending Menu Swap Requests ({swaps.length})</h2>
-            {swaps.length === 0 ? (
+            <h2 className="font-semibold">Pending Menu Swap Requests{canReviewSwaps ? ` (${swaps.length})` : ''}</h2>
+            {!canReviewSwaps ? (
+              <p className="text-sm text-slate-600">Menu swaps are reviewed by the Mana Fresh dietitian, not by the society office.</p>
+            ) : swaps.length === 0 ? (
               <EmptyState title="No pending swaps" description="All requested menu swaps in your society have been reviewed." />
             ) : (
               <div className="space-y-3">

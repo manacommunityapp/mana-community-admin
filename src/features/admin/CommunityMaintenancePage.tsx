@@ -38,6 +38,7 @@ export default function CommunityMaintenancePage() {
   const [projectTitle, setProjectTitle] = useState('');
   const [projectBudget, setProjectBudget] = useState('');
   const [amcVendor, setAmcVendor] = useState('');
+  const [amcExpiry, setAmcExpiry] = useState('');
   const [amcAsset, setAmcAsset] = useState('');
 
   const loadAll = useCallback(async () => {
@@ -362,13 +363,15 @@ export default function CommunityMaintenancePage() {
                 onChange={(e) => setAmcVendor(e.target.value)}
                 className="max-w-xs"
               />
+              <Input type="date" aria-label="Contract ends on" value={amcExpiry} onChange={(e) => setAmcExpiry(e.target.value)} className="max-w-44" />
               <Button
                 disabled={busy || !amcAsset.trim()}
                 onClick={() =>
                   void runAction('AMC contract added.', async () => {
-                    await ext.createAmcContract({ assetName: amcAsset.trim(), vendorName: amcVendor.trim() });
+                    await ext.createAmcContract({ itemName: amcAsset.trim(), amcVendor: amcVendor.trim() || undefined, amcExpiry: amcExpiry || undefined, scope: 'SOCIETY' });
                     setAmcAsset('');
                     setAmcVendor('');
+                    setAmcExpiry('');
                   })
                 }
               >
@@ -381,10 +384,10 @@ export default function CommunityMaintenancePage() {
               <Card key={String(a.id ?? idx)} className="border-[#DCE2F2] shadow-none">
                 <CardContent className="flex items-center justify-between p-4 text-sm">
                   <div>
-                    <p className="font-semibold text-[#0D0D2B]">{textOf(a, 'assetName', 'title')}</p>
-                    <p className="text-xs text-[#5B6084]">{textOf(a, 'vendorName')}</p>
+                    <p className="font-semibold text-[#0D0D2B]">{textOf(a, 'itemName', 'title')}</p>
+                    <p className="text-xs text-[#5B6084]">{textOf(a, 'amcVendor')}</p>
                   </div>
-                  <StatusPill tone="success">{textOf(a, 'status')}</StatusPill>
+                  <StatusPill tone="info">{a.amcExpiry ? `Ends ${String(a.amcExpiry)}` : 'No end date'}</StatusPill>
                 </CardContent>
               </Card>
             ))}
