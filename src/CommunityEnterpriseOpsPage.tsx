@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   createAutomationApi,
   createEcosystemApi,
+  createNodApi,
+  NOD_PORTAL_PROFILES,
   type AutomationReceiptParseResult,
   type SmartMeterUtility,
   type TaxRuleVersion,
@@ -12,12 +14,14 @@ import type {
   MoveRequestSummary,
   SmartMeterSummary,
 } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard, Textarea } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, Input, NodControlPanel, NotificationBanner, PageHeader, Spinner, StatCard, Textarea } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import { downloadText, financialYear, gstPercent, localIsoDate } from './lib/enterpriseOps';
 
 const eco = createEcosystemApi(api);
 const automationApi = createAutomationApi();
+const nodApi = createNodApi({ portal: 'community-admin' });
+const nodProfile = NOD_PORTAL_PROFILES['community-admin'];
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : 'Please try again.');
 const selectClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
 const SNAG_CATEGORIES = ['PLUMBING', 'ELECTRICAL', 'CIVIL', 'PAINTING', 'CARPENTRY', 'WATERPROOFING', 'FLOORING', 'GLASS_ALUMINUM', 'HVAC', 'FIRE_SAFETY', 'ELEVATOR', 'LANDSCAPING'];
@@ -318,6 +322,15 @@ export default function CommunityEnterpriseOpsPage({ communityId = 1, canPublish
               ))
             )}
           </CardContent></Card>
+
+          <NodControlPanel
+            client={nodApi}
+            appId={nodProfile.id}
+            portalName={nodProfile.name}
+            skillName={nodProfile.skill}
+            defaultWorkflow={nodProfile.defaultWorkflows[0]}
+            guardrails={nodProfile.guardrails}
+          />
         </div>
       )}
     </div>
