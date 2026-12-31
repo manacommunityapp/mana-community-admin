@@ -42,6 +42,7 @@ import CommunityEnterpriseOpsPage from './CommunityEnterpriseOpsPage';
 import AcademyGovernancePage from './AcademyGovernancePage';
 import WellnessAdminPage from './WellnessAdminPage';
 import CommunityFinanceErpPage from './features/admin/CommunityFinanceErpPage';
+import ExpenseApprovalsPage from './features/expenses/ExpenseApprovalsPage';
 import CommunityMaintenancePage from './features/admin/CommunityMaintenancePage';
 import CommunityGovernanceExtPage from './features/admin/CommunityGovernanceExtPage';
 import CommunityAccessModerationPage from './features/admin/CommunityAccessModerationPage';
@@ -331,7 +332,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         ? 'cpos-properties'
         : location.pathname === '/enterprise-ops' || location.pathname === '/iot-ops' || location.pathname === '/adtech' || location.pathname === '/accounting'
           ? 'enterprise-ops'
-          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/event-budgets' ? 'event-budgets' : location.pathname === '/tournament-budgets' ? 'tournament-budgets' : location.pathname === '/brs' ? 'brs' : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/email-gallery' ? 'email-gallery' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/society-dues' ? 'society-dues' : location.pathname === '/parking-slots' ? 'parking-slots' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
+          : location.pathname.startsWith('/wellness-basket') ? 'wellness-basket' : location.pathname.startsWith('/academy') ? 'academy' : location.pathname === '/finance-erp' ? 'finance-erp' : location.pathname === '/expense-approvals' ? 'expense-approvals' : location.pathname === '/maintenance' ? 'maintenance' : location.pathname === '/governance-ext' ? 'governance-ext' : location.pathname === '/access-control' ? 'access-control' : location.pathname === '/access-moderation' ? 'access-moderation' : location.pathname === '/event-admin' ? 'event-admin' : location.pathname === '/event-budgets' ? 'event-budgets' : location.pathname === '/tournament-budgets' ? 'tournament-budgets' : location.pathname === '/brs' ? 'brs' : location.pathname === '/inventory' ? 'inventory' : location.pathname === '/email-gallery' ? 'email-gallery' : location.pathname === '/members' ? 'members' : location.pathname === '/notices' ? 'notices' : location.pathname === '/governance' ? 'governance' : location.pathname === '/kyc' ? 'kyc' : location.pathname === '/events' ? 'events' : location.pathname === '/facilities' ? 'facilities' : location.pathname === '/facility-bookings' ? 'facility-bookings' : location.pathname === '/complaints' ? 'complaints' : location.pathname === '/finance' ? 'finance' : location.pathname === '/society-dues' ? 'society-dues' : location.pathname === '/parking-slots' ? 'parking-slots' : location.pathname === '/reports' ? 'reports' : location.pathname === '/workforce' ? 'workforce' : location.pathname === '/procurement' ? 'procurement' : 'overview';
 
   const subject: AccessSubject = user;
   const canOpen = (rule: PortalAccessRule) => evaluatePortalAccess('community-admin', subject, rule).allowed;
@@ -392,6 +393,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
         { id: 'restaurant-ops', label: 'Restaurant operations', href: '/restaurant-ops', icon: 'restaurant', rule: restaurantAccessRule },
         ...(managesDues(user) ? [{ id: 'society-dues', label: 'Society dues', href: '/society-dues', icon: 'receipt_long', rule: financeAccessRule }] : []),
         { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp', icon: 'account_balance_wallet' },
+        { id: 'expense-approvals', label: 'Expense approvals', href: '/expense-approvals', icon: 'task_alt' },
         { id: 'brs', label: 'Bank recon (BRS)', href: '/brs', icon: 'sync_alt', rule: financeAccessRule },
         { id: 'reports', label: 'Reports', href: '/reports', icon: 'summarize', rule: reportsAccessRule },
         { id: 'procurement', label: 'Procurement hub', href: '/procurement', icon: 'shopping_cart', rule: membersAccessRule },
@@ -536,6 +538,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/retail-pos" element={<RetailPosRouteGate user={user} />} />
           <Route path="/restaurant-ops" element={<RestaurantOpsRouteGate user={user} />} />
           <Route path="/finance-erp" element={<CommunityFinanceErpPage canManageBillingRuns={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
+          <Route path="/expense-approvals" element={<ExpenseApprovalsPage viewerId={Number(user.userId)} viewerRoles={user.roles?.length ? user.roles : String(user.role ?? '').split(',').map((role) => role.trim())} />} />
           <Route path="/maintenance" element={<CommunityMaintenancePage />} />
           <Route path="/governance-ext" element={<CommunityGovernanceExtPage />} />
           <Route path="/community-access" element={<CommunityAccessModerationPage />} />

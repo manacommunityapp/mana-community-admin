@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
 import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
 import { countOf, findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 import { localMonth } from '../../lib/dates';
+import { statusLabel } from '../../lib/statusLabel';
 
 const ext = createPortalModulesApi(api);
 type ErpTab = 'cfbos' | 'cheques' | 'treasury' | 'tds';
@@ -237,9 +239,10 @@ export default function CommunityFinanceErpPage({ canManageBillingRuns = false }
               {expenses.slice(0, 6).map((ex, idx) => (
                 <div key={String(ex.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-sm">
                   <span>{textOf(ex, 'description', 'title')}</span>
-                  <span className="flex items-center gap-2"><strong>INR {textOf(ex, 'totalAmount', 'amount')}</strong><Badge>{textOf(ex, 'status')}</Badge></span>
+                  <span className="flex items-center gap-2"><strong>INR {textOf(ex, 'totalAmount', 'amount')}</strong><Badge>{statusLabel(textOf(ex, 'status'))}</Badge></span>
                 </div>
               ))}
+              <Link to="/expense-approvals" className="inline-block text-sm font-semibold text-[#4F46E5] hover:underline">Approve or reject waiting expenses</Link>
             </CardContent>
           </Card>
         </div>
