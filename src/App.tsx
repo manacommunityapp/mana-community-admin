@@ -471,7 +471,7 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/governance" element={<GovernancePage />} />
           <Route path="/kyc" element={<KycReviewPage />} />
           <Route path="/events" element={<EventsRouteGate user={user} />} />
-          <Route path="/event-admin" element={<CommunityEventAdminPage />} />
+          <Route path="/event-admin" element={<CommunityEventAdminPage communityId={user.communityId!} />} />
           <Route path="/event-budgets" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'event-budgets' as AdminOpsExtTab} />} />
           <Route path="/tournament-budgets" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'tournament-budgets' as AdminOpsExtTab} />} />
           <Route path="/brs" element={<CommunityAdminOpsExtPage communityId={user.communityId ?? 1} initialTab={'brs' as AdminOpsExtTab} />} />
@@ -522,8 +522,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="/iot-ops" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
           <Route path="/adtech" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
           <Route path="/accounting" element={<CrmRouteGate user={user}><CommunityEnterpriseOpsPage communityId={user.communityId ?? 1} canPublishTaxRules={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} /></CrmRouteGate>} />
-          <Route path="/wellness-basket" element={<WellnessAdminPage canTriggerOrders={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
-          <Route path="/wellness-basket/admin" element={<WellnessAdminPage canTriggerOrders={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
+          <Route path="/wellness-basket" element={<WellnessAdminPage canTriggerOrders={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} canReviewSwaps={hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'DIETITIAN'])} canManageClusters={hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN'])} />} />
+          <Route path="/wellness-basket/admin" element={<WellnessAdminPage canTriggerOrders={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} canReviewSwaps={hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'DIETITIAN'])} canManageClusters={hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN'])} />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/analytics/:module" element={<AnalyticsPage />} />
           <Route path="/analytics/:module/:page" element={<AnalyticsPage />} />

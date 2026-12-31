@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
+import { createCommunityAdminApi, createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from '../../lib/api';
+import { PersonPicker, type Person } from '../../lib/PersonPicker';
 import { LoadProblemsBanner, NotLoaded } from '../../lib/LoadProblemsBanner';
 import { countOf, findLoadProblems, NO_PROBLEMS } from '../../lib/loadProblems';
 
 const ext = createPortalModulesApi(api);
+const communityAdminApi = createCommunityAdminApi(api);
 type EvAdminTab = 'venues' | 'tasks' | 'volunteers';
 
 function textOf(row: PortalRecord, ...keys: string[]): string {
@@ -16,7 +18,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function CommunityEventAdminPage() {
+export default function CommunityEventAdminPage({ communityId }: { communityId: number }) {
   const [tab, setTab] = useState<EvAdminTab>('venues');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,7 +32,10 @@ export default function CommunityEventAdminPage() {
   const [venueName, setVenueName] = useState('');
   const [venueCap, setVenueCap] = useState('100');
   const [taskTitle, setTaskTitle] = useState('');
-  const [volName, setVolName] = useState('');
+  const [volunteer, setVolunteer] = useState<Person | null>(null);
+  const [volunteerRole, setVolunteerRole] = useState('COORDINATOR');
+  const [events, setEvents] = useState<PortalRecord[]>([]);
+  const [eventId, setEventId] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -39,15 +44,18 @@ export default function CommunityEventAdminPage() {
         ext.listEventVenues(),
         ext.listEventTasks(),
         ext.listEventVolunteers(),
+        api.get<PortalRecord[]>('/events'),
       ]);
       setProblems(findLoadProblems([
         'event venues',
         'event tasks',
         'volunteers',
+        'events',
       ], res));
       if (res[0].status === 'fulfilled') setVenues(res[0].value);
       if (res[1].status === 'fulfilled') setTasks(res[1].value);
       if (res[2].status === 'fulfilled') setVolunteers(res[2].value);
+      if (res[3].status === 'fulfilled') setEvents(Array.isArray(res[3].value) ? res[3].value : []);
     } finally {
       setLoading(false);
     }
@@ -68,6 +76,13 @@ export default function CommunityEventAdminPage() {
       setBusy(false);
     }
   }
+
+  const eventSelect = (
+    <select aria-label="Event" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={eventId} onChange={(e) => setEventId(e.target.value)}>
+      <option value="">{events.length === 0 ? 'No upcoming events' : 'Choose an event'}</option>
+      {events.map((event) => <option key={String(event.id)} value={String(event.id)}>{textOf(event, 'title', 'name')}</option>)}
+    </select>
+  );
 
   return (
     <div className="space-y-6">
@@ -122,9 +137,10 @@ export default function CommunityEventAdminPage() {
           <Card>
             <CardHeader><CardTitle>Add Organizer Task</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap gap-3">
+              {eventSelect}
               <Input placeholder="Task title (e.g. Sound Check & Chairs)" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} className="max-w-md" />
-              <Button disabled={busy || !taskTitle.trim()} onClick={() => void runAction('Task added.', async () => {
-                await ext.createEventTask({ title: taskTitle.trim() });
+              <Button disabled={busy || !eventId || !taskTitle.trim()} onClick={() => void runAction('Task added.', async () => {
+                await ext.createEventTask({ eventId: Number(eventId), title: taskTitle.trim() });
                 setTaskTitle('');
               })}>Add Task</Button>
             </CardContent>
@@ -132,8 +148,8 @@ export default function CommunityEventAdminPage() {
           <div className="grid gap-3 md:grid-cols-2">
             {tasks.map((t, idx) => (
               <Card key={String(t.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <span>{textOf(t, 'title', 'name')}</span>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Task toggled.', () => ext.toggleEventTask(String(t.id ?? idx)))}>{textOf(t, 'status', 'completed')}</Button>
+                <div><p>{textOf(t, 'title', 'name')}</p><p className="text-xs text-slate-500">{textOf(t, 'eventTitle')}</p></div>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Task toggled.', () => ext.toggleEventTask(String(t.id ?? idx)))}>{t.done ? 'Done' : 'Mark done'}</Button>
               </CardContent></Card>
             ))}
           </div>
@@ -145,17 +161,20 @@ export default function CommunityEventAdminPage() {
           <Card>
             <CardHeader><CardTitle>Assign Event Volunteer</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap gap-3">
-              <Input placeholder="Volunteer full name" value={volName} onChange={(e) => setVolName(e.target.value)} className="max-w-sm" />
-              <Button disabled={busy || !volName.trim()} onClick={() => void runAction('Volunteer registered.', async () => {
-                await ext.createEventVolunteer({ name: volName.trim(), role: 'COORDINATOR' });
-                setVolName('');
+              {eventSelect}
+              <PersonPicker label="Name or email of the resident" value={volunteer} onChange={setVolunteer}
+                find={async (query) => (await communityAdminApi.getMembers(communityId, { search: query })).content.map((member) => ({ id: member.id, name: member.fullName || member.email }))} />
+              <Input aria-label="What they will do" placeholder="What they will do" value={volunteerRole} onChange={(e) => setVolunteerRole(e.target.value)} className="max-w-xs" />
+              <Button disabled={busy || !eventId || !volunteer} onClick={() => volunteer && void runAction('Volunteer registered.', async () => {
+                await ext.createEventVolunteer({ eventId: Number(eventId), userId: volunteer.id, userName: volunteer.name, role: volunteerRole.trim() || 'COORDINATOR' });
+                setVolunteer(null);
               })}>Add Volunteer</Button>
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
             {volunteers.map((vol, idx) => (
               <Card key={String(vol.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <div><p className="font-semibold">{textOf(vol, 'name')}</p><p className="text-xs text-slate-500">{textOf(vol, 'role', 'status')}</p></div>
+                <div><p className="font-semibold">{textOf(vol, 'userName', 'name')}</p><p className="text-xs text-slate-500">{textOf(vol, 'role', 'status')}</p></div>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Volunteer checked in.', () => ext.checkInEventVolunteer(String(vol.id ?? idx)))}>Check In</Button>
               </CardContent></Card>
             ))}

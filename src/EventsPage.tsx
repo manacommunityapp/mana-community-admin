@@ -69,7 +69,7 @@ export default function EventsPage({ canManage }: { canManage: boolean }) {
       {dialog?.kind === 'edit' ? <EventDialog event={dialog.event} onClose={() => setDialog(null)} onSaved={saved} /> : null}
       {dialog?.kind === 'cancel' ? (
         <FormDialog danger title={`Cancel ${dialog.event.title}?`} action="Cancel the event" onClose={() => setDialog(null)}
-          onSubmit={async () => { await api.put(`/events/${dialog.event.id}`, { status: 'CANCELLED' }); saved(`${dialog.event.title} was cancelled.`); }}>
+          onSubmit={async () => { await api.put(`/events/${dialog.event.id}`, { title: dialog.event.title, status: 'CANCELLED' }); saved(`${dialog.event.title} was cancelled.`); }}>
           <p className="text-sm">Everyone who registered is told that it is cancelled. Money already paid has to be returned separately.</p>
         </FormDialog>
       ) : null}

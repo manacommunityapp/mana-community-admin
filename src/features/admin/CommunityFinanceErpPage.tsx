@@ -17,6 +17,19 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
+interface ApprovalSteps {
+  steps: string[];
+  roles: Array<{ role: string; people: number }>;
+  mayChange: boolean;
+}
+
+/** First and last day of a YYYY-MM month. */
+function monthPeriod(month: string): PortalRecord {
+  const [year, number] = month.split('-').map(Number);
+  const lastDay = new Date(year, number, 0).getDate();
+  return { billingPeriodStart: `${month}-01`, billingPeriodEnd: `${month}-${String(lastDay).padStart(2, '0')}`, runType: 'REGULAR' };
+}
+
 export default function CommunityFinanceErpPage({ canManageBillingRuns = false }: { canManageBillingRuns?: boolean }) {
   const [tab, setTab] = useState<ErpTab>('cfbos');
   const [loading, setLoading] = useState(true);
@@ -36,6 +49,23 @@ export default function CommunityFinanceErpPage({ canManageBillingRuns = false }
 
   const [expenseDesc, setExpenseDesc] = useState('');
   const [expenseAmt, setExpenseAmt] = useState('');
+  const [expenseCategories, setExpenseCategories] = useState<PortalRecord[]>([]);
+  const [expenseCategoryId, setExpenseCategoryId] = useState('');
+  const expenseCategory = expenseCategories.find((category) => String(category.id) === expenseCategoryId);
+
+  const [newCategory, setNewCategory] = useState('');
+  const [approval, setApproval] = useState<ApprovalSteps | null>(null);
+  const [approver, setApprover] = useState('');
+
+  const loadExpenseSetup = useCallback(async () => {
+    const [categories, steps] = await Promise.allSettled([
+      api.get<PortalRecord[]>('/cfbos/expenses/categories'),
+      api.get<ApprovalSteps>('/expenses/approval-steps'),
+    ]);
+    if (categories.status === 'fulfilled') setExpenseCategories(Array.isArray(categories.value) ? categories.value.filter((category) => category.isActive !== false) : []);
+    if (steps.status === 'fulfilled') setApproval(steps.value);
+  }, []);
+  useEffect(() => { void loadExpenseSetup(); }, [loadExpenseSetup]);
   const [chequeNo, setChequeNo] = useState('');
   const [chequeAmt, setChequeAmt] = useState('');
 
@@ -132,7 +162,7 @@ export default function CommunityFinanceErpPage({ canManageBillingRuns = false }
             <CardHeader><CardTitle>Billing Runs &amp; Invoices</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {canManageBillingRuns ? (
-                <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun({ billingPeriod: localMonth() }))}>
+                <Button disabled={busy || problems.failed.has('billing runs')} onClick={() => void runAction('Monthly maintenance billing run generated.', () => ext.generateCfbosBillingRun(monthPeriod(localMonth())))}>
                   Generate Current Month Billing Run
                 </Button>
               ) : (
@@ -141,7 +171,7 @@ export default function CommunityFinanceErpPage({ canManageBillingRuns = false }
               {(canManageBillingRuns && problems.failed.has('billing runs')) || problems.failed.has('invoices') ? <NotLoaded /> : null}
               {runs.slice(0, 5).map((r, idx) => (
                 <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-sm">
-                  <span>{textOf(r, 'billingPeriod', 'runName')}</span>
+                  <span>{textOf(r, 'billingPeriodStart', 'runNumber')}</span>
                   <Badge>{textOf(r, 'status')}</Badge>
                 </div>
               ))}
@@ -157,11 +187,49 @@ export default function CommunityFinanceErpPage({ canManageBillingRuns = false }
           <Card>
             <CardHeader><CardTitle>Community Expense Register</CardTitle></CardHeader>
             <CardContent className="space-y-3">
+              {approval && approval.steps.length === 0 ? (
+                <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                  <p>Expenses need somebody to approve them. Nobody is chosen for this society yet.</p>
+                  {approval.mayChange ? (
+                    <div className="flex flex-wrap gap-2">
+                      <select aria-label="Who approves expenses" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={approver} onChange={(e) => setApprover(e.target.value)}>
+                        <option value="">Choose who approves</option>
+                        {approval.roles.filter((item) => item.people > 0).map((item) => <option key={item.role} value={item.role}>{item.role.replace(/_/g, ' ').toLowerCase()} ({item.people})</option>)}
+                      </select>
+                      <Button size="sm" disabled={busy || !approver} onClick={() => void runAction('Expense approver saved.', async () => {
+                        await api.put('/expenses/approval-steps', { steps: [approver] });
+                        await loadExpenseSetup();
+                      })}>Save approver</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {expenseCategories.length === 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  <Input placeholder="First expense category (e.g. Repairs)" maxLength={100} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="max-w-xs" />
+                  <Button size="sm" variant="outline" disabled={busy || !newCategory.trim()} onClick={() => void runAction('Expense category added.', async () => {
+                    const name = newCategory.trim();
+                    // Codes are shared by every society, so the name alone could already be taken.
+                    const code = `${name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 12)}_${Date.now().toString(36).toUpperCase().slice(-6)}`;
+                    await api.post('/cfbos/expenses/categories', { name, code });
+                    setNewCategory('');
+                    await loadExpenseSetup();
+                  })}>Add category</Button>
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <Input placeholder="Expense description" value={expenseDesc} onChange={(e) => setExpenseDesc(e.target.value)} />
+                <select aria-label="Expense category" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={expenseCategoryId} onChange={(e) => setExpenseCategoryId(e.target.value)}>
+                  <option value="">{expenseCategories.length === 0 ? 'No categories set up' : 'Category'}</option>
+                  {expenseCategories.map((category) => <option key={String(category.id)} value={String(category.id)}>{textOf(category, 'name')}</option>)}
+                </select>
                 <Input type="number" placeholder="Amount INR" value={expenseAmt} onChange={(e) => setExpenseAmt(e.target.value)} />
-                <Button disabled={busy || !expenseDesc.trim() || problems.failed.has('expenses')} onClick={() => void runAction('Expense recorded.', async () => {
-                  await ext.createCfbosExpense({ description: expenseDesc.trim(), amount: Number(expenseAmt) || 0 });
+                <Button disabled={busy || approval?.steps.length === 0 || !expenseDesc.trim() || !expenseCategory || !(Number(expenseAmt) > 0) || problems.failed.has('expenses')} onClick={() => void runAction('Expense recorded.', async () => {
+                  await ext.createCfbosExpense({
+                    description: expenseDesc.trim(),
+                    expenseCategoryId: Number(expenseCategoryId),
+                    lines: [{ description: expenseDesc.trim(), quantity: 1, rate: Number(expenseAmt), accountId: expenseCategory?.accountId ?? undefined }],
+                  });
                   setExpenseDesc(''); setExpenseAmt('');
                 })}>Log Expense</Button>
               </div>
@@ -169,7 +237,7 @@ export default function CommunityFinanceErpPage({ canManageBillingRuns = false }
               {expenses.slice(0, 6).map((ex, idx) => (
                 <div key={String(ex.id ?? idx)} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-sm">
                   <span>{textOf(ex, 'description', 'title')}</span>
-                  <strong>INR {textOf(ex, 'amount')}</strong>
+                  <span className="flex items-center gap-2"><strong>INR {textOf(ex, 'totalAmount', 'amount')}</strong><Badge>{textOf(ex, 'status')}</Badge></span>
                 </div>
               ))}
             </CardContent>
