@@ -47,12 +47,16 @@ import CommunityGovernanceExtPage from './features/admin/CommunityGovernanceExtP
 import CommunityAccessModerationPage from './features/admin/CommunityAccessModerationPage';
 import CommunityEventAdminPage from './features/admin/CommunityEventAdminPage';
 import CommunityAdminOpsExtPage, { type AdminOpsExtTab } from './features/admin/CommunityAdminOpsExtPage';
+import RetailPosPage from './RetailPosPage';
+import RestaurantOpsPage from './RestaurantOpsPage';
 import './index.css';
 
 const auth = createAuthApi(api);
 const myAccess = createMyAccessApi(api);
 const communityAdminRule = { ...getPortalAccessRule('community-admin'), requireCommunity: true, allowSuperAdmin: false };
 const membersAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ADMIN_HUB'] };
+const retailAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: [] };
+const restaurantAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: ['ADMIN', 'COMMUNITY_ADMIN', 'FOOD_ADMIN'], anyPermissions: ['Manage Food Restaurants', 'View Food Restaurants', 'Manage Food Menu', 'View Food Menu', 'Manage Food Orders', 'View Food Orders'], anyModules: [] };
 const academyAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_ADMIN], anyModules: ['ACADEMY', 'ADMIN_HUB'] };
 const eventsAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_EVENTS], anyModules: ['EVENTS'] };
 const facilitiesAccessRule: PortalAccessRule = { ...communityAdminRule, anyRoles: [], anyPermissions: [VIEW_RESOURCE_BOOKING], anyModules: ['BOOKINGS'] };
@@ -193,6 +197,34 @@ function FinanceRouteGate({ user }: { user: StoredUser }) {
   );
 }
 
+function RetailPosRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={retailAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying retail register access" /></div>}
+      denied={(decision) => <AccessDeniedState title="Retail POS unavailable" description={closedPageText(decision)} />}
+    >
+      <RetailPosPage />
+    </PortalAccessProvider>
+  );
+}
+
+function RestaurantOpsRouteGate({ user }: { user: StoredUser }) {
+  return (
+    <PortalAccessProvider
+      portal="community-admin"
+      subject={user}
+      rule={restaurantAccessRule}
+      fallback={<div className="grid min-h-64 place-items-center"><Spinner label="Verifying restaurant operations access" /></div>}
+      denied={(decision) => <AccessDeniedState title="Restaurant operations unavailable" description={closedPageText(decision)} />}
+    >
+      <RestaurantOpsPage />
+    </PortalAccessProvider>
+  );
+}
+
 // The server keeps the bills of the whole community to these roles.
 const DUES_ROLES = ['ADMIN', 'COMMUNITY_ADMIN', 'ADMIN_HUB_ADMIN', 'COMMUNITY_MGMT_ADMIN', 'FINANCE_MGMT_ADMIN', 'FINANCE_MANAGER', 'ESTATE_MANAGER'];
 const PARKING_ROLES = ['ADMIN', 'COMMUNITY_ADMIN'];
@@ -287,7 +319,11 @@ type GatedNavItem = { id: string; label: string; href: string; icon: string; rul
 function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const activeItemId = location.pathname.startsWith('/analytics')
+  const activeItemId = location.pathname === '/retail-pos'
+    ? 'retail-pos'
+    : location.pathname === '/restaurant-ops'
+      ? 'restaurant-ops'
+    : location.pathname.startsWith('/analytics')
     ? 'analytics'
     : location.pathname.startsWith('/cpos/crm')
       ? 'cpos-crm'
@@ -352,6 +388,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
       title: 'Finance & operations',
       items: filterItems([
         { id: 'finance', label: 'Finance dashboard', href: '/finance', icon: 'account_balance', rule: financeAccessRule },
+        { id: 'retail-pos', label: 'Retail POS', href: '/retail-pos', icon: 'point_of_sale', rule: retailAccessRule },
+        { id: 'restaurant-ops', label: 'Restaurant operations', href: '/restaurant-ops', icon: 'restaurant', rule: restaurantAccessRule },
         ...(managesDues(user) ? [{ id: 'society-dues', label: 'Society dues', href: '/society-dues', icon: 'receipt_long', rule: financeAccessRule }] : []),
         { id: 'finance-erp', label: 'Finance ERP & TDS', href: '/finance-erp', icon: 'account_balance_wallet' },
         { id: 'brs', label: 'Bank recon (BRS)', href: '/brs', icon: 'sync_alt', rule: financeAccessRule },
@@ -495,6 +533,8 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
             }
           />
           <Route path="/finance" element={<FinanceRouteGate user={user} />} />
+          <Route path="/retail-pos" element={<RetailPosRouteGate user={user} />} />
+          <Route path="/restaurant-ops" element={<RestaurantOpsRouteGate user={user} />} />
           <Route path="/finance-erp" element={<CommunityFinanceErpPage canManageBillingRuns={hasAnyRole(user.role, user.roles, ['SUPER_ADMIN'])} />} />
           <Route path="/maintenance" element={<CommunityMaintenancePage />} />
           <Route path="/governance-ext" element={<CommunityGovernanceExtPage />} />
