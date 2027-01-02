@@ -2,11 +2,30 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { NOD_PORTAL_PROFILES } from "@manacommunityapp/api-sdk/nod";
-import { listPortalNodModules, resolveNodModuleContext } from "@manacommunityapp/api-sdk/nod-modules";
+import ts from "typescript";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+
+async function loadWorkspaceTsModule<T>(specifier: string): Promise<T> {
+  const filePath = require.resolve(specifier);
+  const source = fs.readFileSync(filePath, "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  return (await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`)) as T;
+}
+
+const { NOD_PORTAL_PROFILES } = await loadWorkspaceTsModule<{
+  NOD_PORTAL_PROFILES: Record<string, { id: string; surface: string; skill: string; guardrails: readonly string[] }>;
+}>("@manacommunityapp/api-sdk/nod");
+const { listPortalNodModules, resolveNodModuleContext } = await loadWorkspaceTsModule<{
+  listPortalNodModules: (portal: string) => Array<{ moduleKey: string; workflowSlug: string }>;
+  resolveNodModuleContext: (portal: string, pathname: string) => { moduleKey: string; workflowSlug: string };
+}>("@manacommunityapp/api-sdk/nod-modules");
+
 const PORTAL_ID = "community-admin" as const;
 const PORTAL_ROUTES = [
   "/",
