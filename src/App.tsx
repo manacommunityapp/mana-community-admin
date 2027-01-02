@@ -3,8 +3,22 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole, type AccessSubject, type PortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { MANAGE_TICKETS, VIEW_ADMIN, VIEW_EVENTS, VIEW_FINANCE, VIEW_RESOURCE_BOOKING } from '@manacommunityapp/types';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, createMyAccessApi, ManaApiError, type CommunityRoleContext, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AuthPanel, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
+import {
+  createAuthApi,
+  createMyAccessApi,
+  createNodApi,
+  listPortalNodModules,
+  ManaApiError,
+  NOD_PORTAL_PROFILES,
+  resolveNodModuleContext,
+  type CommunityRoleContext,
+  type StoredUser,
+} from '@manacommunityapp/api-sdk';
+import { AuthPanel, Button, Card, CardContent, MyAccessView, NodModuleDrawerButton, NotificationBanner, PageHeader, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
+
+const nodApi = createNodApi({ portal: 'community-admin' });
+const nodProfile = NOD_PORTAL_PROFILES['community-admin'];
+const nodModules = [...listPortalNodModules('community-admin')];
 import { api, onUnauthorized } from './lib/api';
 import { closedPageText } from './lib/moduleAccess';
 import { AdminShell, type AdminNavGroup } from './components/AdminShell';
@@ -573,6 +587,17 @@ function AdminWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout()
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AdminShell>
+      <NodModuleDrawerButton
+        variant="floating"
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        activeModule={resolveNodModuleContext('community-admin', location.pathname)}
+        modules={nodModules}
+        reviewerName={user.fullName || user.email}
+        guardrails={nodProfile.guardrails}
+      />
     </PortalAccessProvider>
   );
 }
